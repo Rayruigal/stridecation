@@ -9,6 +9,14 @@ Conventions: `RaceCard`/`RaceDetail` are **series + next-upcoming-edition compos
 are included). All 🔒 POST endpoints honor an `Idempotency-Key` header (24h dedupe).
 Public endpoints are rate-limited (generous tier).
 
+**ID convention (binding).** `RaceCard.id` is the *series* id; `RaceCard.editionId`
+is the *edition* id. Route segments are named for what they take and never mix:
+- `[editionId]` — everything time/registration-bound: follow, alert prefs, docs,
+  plans, signals, meetups. Two editions of one series may coexist; user state
+  always attaches to exactly one edition (see DATA_MODEL.md).
+- `[seriesId]` — community posts only (series-scoped for continuity across years).
+- `[slug]` — public race pages (resolves to series + next upcoming edition).
+
 ## Races (Phase 1)
 
 ### GET /api/races
@@ -17,11 +25,17 @@ Query params (all optional):
 - `region` — `Europe | North America | Asia | Africa | Oceania | South America`
 - `month` — `1..12` (matches race month, any year)
 - `openOnly` — `true` → regStatus in (OPEN, LOTTERY_OPEN, FILLING_FAST)
+- `cursor` — opaque cursor from a previous response
+- `limit` — default 50, max 100
 
-Response `200`: `{ races: RaceCard[] }` sorted by date asc.
-`RaceCard`: id, slug, name, city, country, region, lat, lng, date, regStatus,
-fillPct, currentPriceCents, currency, tripEstCents, tags, alert (string|null),
-hasScene (bool).
+Response `200`: `{ races: RaceCard[], nextCursor: string|null }` sorted by date asc.
+`RaceCard`: id, editionId, slug, name, city, country, region, lat, lng, date,
+year, timezone, regStatus, fillPct, fillProvenance, currentPriceCents, currency,
+tripEstCents, tags, alert (string|null), hasScene (bool).
+
+`alert` derivation: the `message` of the edition's most recent `RaceChangeEvent`
+detected within the last 14 days, else `null`. Computed in the query (join on
+latest change event), never stored on the edition.
 
 ### GET /api/races/[slug]
 Response `200`: `RaceDetail` = RaceCard + blurb, weatherTypical, elevGainM,
@@ -31,13 +45,13 @@ followerCount. `404` if unknown slug.
 
 ## Follow & me (Phase 2)
 
-### 🔒 POST /api/races/[id]/follow → 201 `{ follow }`
+### 🔒 POST /api/editions/[editionId]/follow → 201 `{ follow }`
 Idempotent (already following → 200). Creates Follow with alertsOn=true.
-### 🔒 DELETE /api/races/[id]/follow → 204
+### 🔒 DELETE /api/editions/[editionId]/follow → 204
 ### 🔒 GET /api/me/races → `{ races: (RaceCard & { followedAt, docsDone, docsTotal })[] }`
 ### 🔒 PATCH /api/me/docs/[requirementId]  body `{ done: boolean }` → `{ status }`
 ### 🔒 GET /api/me/profile · PATCH (body `{ homeAirport?, name?, locale?, consentEmailAlerts? }`)
-### 🔒 PATCH /api/me/races/[id]/alerts  body `{ alertsOn: boolean }`
+### 🔒 PATCH /api/me/editions/[editionId]/alerts  body `{ alertsOn: boolean }`
 
 ## Alerts (Phase 3)
 
@@ -49,25 +63,25 @@ actionUrl, createdAt, readAt }[], nextCursor }`
 
 ## Crowdsourced signals (Phase 3.5)
 
-### 🔒 POST /api/editions/[id]/signals
+### 🔒 POST /api/editions/[editionId]/signals
 Body `{ kind: "REGISTERED"|"PRICE_PAID"|"SOLD_OUT_SEEN", priceCents? }`.
 Idempotent per (edition, user, kind) → 201 or 200. Rate limit 10/user/day.
-### GET /api/editions/[id]/signals/summary → `{ registeredThisWeek, medianPaidCents }`
+### GET /api/editions/[editionId]/signals/summary → `{ registeredThisWeek, medianPaidCents }`
 
 ## Training (Phase 4)
 
-### 🔒 POST /api/me/plan  body `{ raceId, goalTime, weeklyKm, level }` → `{ plan }`
-### 🔒 GET /api/me/plan/[raceId] → plan + sessions
+### 🔒 POST /api/me/plan  body `{ editionId, goalTime, weeklyKm, level }` → `{ plan }`
+### 🔒 GET /api/me/plan/[editionId] → plan + sessions
 ### 🔒 PATCH /api/me/sessions/[id]  body `{ done: boolean }`
-### 🔒 GET /api/me/plan/[raceId]/ics → `text/calendar`
+### 🔒 GET /api/me/plan/[editionId]/ics → `text/calendar`
 
 ## Community (Phase 5)
 
-### GET /api/races/[id]/posts?cursor=  (public read)
-### 🔒 POST /api/races/[id]/posts  body `{ body, kind?: "general"|"stay"|"shakeout" }`
+### GET /api/series/[seriesId]/posts?cursor=  (public read)
+### 🔒 POST /api/series/[seriesId]/posts  body `{ body, kind?: "general"|"stay"|"shakeout", editionId? }`
 Rate limit 5/user/hour → 429.
 ### 🔒 POST /api/posts/[id]/replies  body `{ body }`
-### GET /api/races/[id]/meetups · 🔒 POST (title, detail, startsAt, location)
+### GET /api/editions/[editionId]/meetups · 🔒 POST (title, detail, startsAt, location)
 ### 🔒 POST /api/meetups/[id]/rsvp · DELETE
 ### 🔒 POST /api/reports  body `{ targetType: "post"|"reply", targetId, reason }`
 
@@ -76,7 +90,12 @@ Rate limit 5/user/hour → 429.
 ### 🔒 GET /api/me/export → complete user data as JSON (profile, follows, docs,
 posts, signals, notifications)
 ### 🔒 DELETE /api/me → account deletion (cascades)
-### GET /api/unsubscribe?token= → one-click alert-email opt-out, no login
+### POST /api/unsubscribe  body `{ token }` → 204, alert-email opt-out, no login
+Email footer links go to the `/unsubscribe` page, which submits the token via
+POST; emails also carry `List-Unsubscribe` + `List-Unsubscribe-Post` (RFC 8058)
+pointing at this endpoint. The token never appears in a GET URL — query strings
+land in access logs, and SECURITY.md forbids logging tokens. Tokens are
+per-user, signed, and revoked on use or consent change.
 
 ## Internal (worker → not public)
 
