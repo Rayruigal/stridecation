@@ -23,7 +23,40 @@ if [[ "$BRANCH" == "main" || "$BRANCH" == "master" ]]; then
   exit 1
 fi
 
+# Files the loop must never modify (GOAL.md invariants). The guard diffs the
+# whole branch against its base, so multi-commit iterations can't slip past it.
+PROTECTED=(GOAL.md BRAND.md SECURITY.md CLAUDE.md docs/USER_JOURNEYS.md \
+  docs/IMPLEMENTATION_PLAN.md .claude/agents/ scripts/)
+BASE=$(git merge-base origin/main HEAD 2>/dev/null || git merge-base main HEAD)
+
+check_invariants() {
+  if ! git diff --quiet "$BASE"..HEAD -- "${PROTECTED[@]}" \
+     || ! git diff --quiet -- "${PROTECTED[@]}" \
+     || git status --porcelain -- "${PROTECTED[@]}" | grep -q .; then
+    echo ">>> INVARIANT VIOLATION: loop touched a human-owned file. Stopping."
+    git diff --stat "$BASE"..HEAD -- "${PROTECTED[@]}"
+    git status --porcelain -- "${PROTECTED[@]}"
+    exit 1
+  fi
+}
+
+# Deterministic gate check: phase N may only be current if every earlier phase
+# has a human sign-off line in PROGRESS.md (not the placeholder "—").
+check_phase_signoffs() {
+  local current
+  current=$(grep -m1 '^CURRENT_PHASE:' PROGRESS.md | awk '{print $2}')
+  [[ "$current" =~ ^[0-9]+$ ]] || { echo ">>> Bad CURRENT_PHASE '$current'."; exit 1; }
+  for ((k = 0; k < current; k++)); do
+    if grep -m1 -E "^- Phase $k:" PROGRESS.md | grep -qE ':\s*—?\s*$'; then
+      echo ">>> GATE VIOLATION: CURRENT_PHASE=$current but Phase $k has no"
+      echo ">>> human sign-off in PROGRESS.md. Stopping."
+      exit 1
+    fi
+  done
+}
+
 for i in $(seq 1 "$MAX_ITER"); do
+  check_phase_signoffs
   STATUS=$(grep -m1 '^STATUS:' PROGRESS.md | awk '{print $2}')
   case "$STATUS" in
     PHASE_GATE)
@@ -50,11 +83,7 @@ for i in $(seq 1 "$MAX_ITER"); do
       exit 1
     }
 
-  # Hard guard: invariant files must never be touched by the loop.
-  if ! git diff --quiet HEAD~1..HEAD -- GOAL.md BRAND.md SECURITY.md docs/USER_JOURNEYS.md .claude/agents/ 2>/dev/null; then
-    echo ">>> INVARIANT VIOLATION: loop modified a human-owned file. Stopping."
-    exit 1
-  fi
+  check_invariants
 done
 
 echo ">>> Iteration budget ($MAX_ITER) exhausted with STATUS=RUNNING."

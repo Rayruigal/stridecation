@@ -89,7 +89,7 @@ workspace-local invocation.
 
 ## Agents & the phase gate
 
-Three subagents are defined in `.claude/agents/` — use them, don't inline their jobs:
+Four subagents are defined in `.claude/agents/` — use them, don't inline their jobs:
 
 - **test-runner** — run PROACTIVELY after any meaningful implementation work.
   Executes typecheck/lint/unit/e2e and reports gaps. It never edits source and

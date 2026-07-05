@@ -10,7 +10,9 @@ Every phase in `docs/IMPLEMENTATION_PLAN.md` satisfies ALL of:
 2. test-runner report: all suites green, zero BLOCKER coverage gaps
 3. reviewer report: APPROVE
 4. ux-tester report: all phase journeys (+ J0 + earlier journeys) pass, zero SEV-1
-5. **Human sign-off recorded in PROGRESS.md** — the loop cannot grant this itself
+5. design-critic report (UI-heavy phases 1, 2, 5, 6 only): PASS, or REVISE
+   resolved within its one re-check round
+6. **Human sign-off recorded in PROGRESS.md** — the loop cannot grant this itself
 
 ## A phase iteration is done when
 
@@ -32,8 +34,9 @@ PROGRESS.md is updated.
 
 ## Stop conditions (loop must halt and set STATUS accordingly)
 
-- `PHASE_GATE` — all criteria for the current phase are checked and the three
-  agent reports are written. Waits for human.
+- `PHASE_GATE` — all criteria for the current phase are checked and the
+  required agent reports are written (test-runner, reviewer, ux-tester; plus
+  design-critic on phases 1, 2, 5, 6). Waits for human.
 - `BLOCKED` — the same criterion has failed 3 consecutive iterations, or a
   decision is needed that CLAUDE.md's "When unsure" rule cannot resolve.
   Write the question in PROGRESS.md § Blockers.
