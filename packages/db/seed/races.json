@@ -1,0 +1,556 @@
+{
+  "races": [
+    {
+      "slug": "berlin-marathon",
+      "name": "Berlin Marathon",
+      "city": "Berlin",
+      "country": "Germany",
+      "countryCode": "DE",
+      "region": "Europe",
+      "lat": 52.5,
+      "lng": 13.4,
+      "date": "2026-09-27",
+      "elevGainM": 45,
+      "elevProfile": [
+        22,
+        21,
+        23,
+        20,
+        22,
+        21,
+        23,
+        20,
+        21,
+        22,
+        20,
+        21
+      ],
+      "blurb": "The fastest major on earth — flat, roaring, and finishing through the Brandenburg Gate.",
+      "weatherTypical": "12–18°C · cool start",
+      "stayHint": "Prenzlauer Berg · from €95/night",
+      "tags": [
+        "Major",
+        "Flat",
+        "PB course"
+      ],
+      "website": "https://www.bmw-berlin-marathon.com",
+      "regStatus": "LOTTERY_CLOSED",
+      "fillPct": 100,
+      "currentPriceCents": 35000,
+      "currency": "EUR",
+      "tripEstCents": 89000,
+      "hasScene": true,
+      "tiers": [
+        {
+          "label": "Lottery entry",
+          "priceCents": 8900,
+          "status": "CLOSED",
+          "sortOrder": 0
+        },
+        {
+          "label": "Charity bib",
+          "priceCents": 35000,
+          "status": "OPEN",
+          "sortOrder": 1
+        }
+      ],
+      "docs": [
+        {
+          "label": "Passport / ID",
+          "dueDaysBeforeRace": 30,
+          "sortOrder": 0
+        },
+        {
+          "label": "Medical self-declaration",
+          "dueDaysBeforeRace": 30,
+          "sortOrder": 1
+        },
+        {
+          "label": "Charity pledge (if charity bib)",
+          "dueDaysBeforeRace": 45,
+          "sortOrder": 2
+        }
+      ],
+      "timezone": "Europe/Berlin",
+      "year": 2026,
+      "fillProvenance": "REPORTED"
+    },
+    {
+      "slug": "valencia-marathon",
+      "name": "Valencia Marathon",
+      "city": "Valencia",
+      "country": "Spain",
+      "countryCode": "ES",
+      "region": "Europe",
+      "lat": 39.5,
+      "lng": -0.4,
+      "date": "2026-12-06",
+      "elevGainM": 60,
+      "elevProfile": [
+        20,
+        22,
+        21,
+        23,
+        20,
+        22,
+        21,
+        20,
+        22,
+        21,
+        20,
+        21
+      ],
+      "blurb": "A PB factory by the Mediterranean: flat streets, December sun, paella recovery.",
+      "weatherTypical": "10–17°C · crisp & dry",
+      "stayHint": "Ruzafa · from €70/night",
+      "tags": [
+        "Flat",
+        "Fast",
+        "Sea-level"
+      ],
+      "website": "https://www.valenciaciudaddelrunning.com",
+      "regStatus": "OPEN",
+      "fillPct": 84,
+      "currentPriceCents": 9500,
+      "currency": "EUR",
+      "tripEstCents": 64000,
+      "hasScene": true,
+      "tiers": [
+        {
+          "label": "Tier 1",
+          "priceCents": 7500,
+          "status": "SOLD",
+          "sortOrder": 0
+        },
+        {
+          "label": "Tier 2",
+          "priceCents": 9500,
+          "status": "OPEN",
+          "deadline": "2026-07-31",
+          "sortOrder": 1
+        },
+        {
+          "label": "Tier 3",
+          "priceCents": 12000,
+          "status": "UPCOMING",
+          "sortOrder": 2
+        }
+      ],
+      "docs": [
+        {
+          "label": "Passport / ID",
+          "dueDaysBeforeRace": 30,
+          "sortOrder": 0
+        }
+      ],
+      "timezone": "Europe/Madrid",
+      "year": 2026,
+      "fillProvenance": "ESTIMATED"
+    },
+    {
+      "slug": "zermatt-ultra-marathon",
+      "name": "Zermatt Ultra Marathon",
+      "city": "Zermatt",
+      "country": "Switzerland",
+      "countryCode": "CH",
+      "region": "Europe",
+      "lat": 46.0,
+      "lng": 7.7,
+      "date": "2026-07-04",
+      "elevGainM": 2100,
+      "elevProfile": [
+        10,
+        16,
+        28,
+        44,
+        40,
+        58,
+        72,
+        90,
+        70,
+        84,
+        96,
+        62
+      ],
+      "blurb": "Run from the valley floor to the foot of the Matterhorn. Brutal, beautiful.",
+      "weatherTypical": "6–20°C · alpine swings",
+      "stayHint": "Zermatt village · from €140/night",
+      "tags": [
+        "Mountain",
+        "Scenic",
+        "+2000m"
+      ],
+      "website": "https://www.zermattmarathon.ch",
+      "regStatus": "OPEN",
+      "fillPct": 61,
+      "currentPriceCents": 14000,
+      "currency": "EUR",
+      "tripEstCents": 78000,
+      "hasScene": true,
+      "tiers": [
+        {
+          "label": "Standard",
+          "priceCents": 14000,
+          "status": "OPEN",
+          "sortOrder": 0
+        }
+      ],
+      "docs": [
+        {
+          "label": "ID",
+          "dueDaysBeforeRace": 30,
+          "sortOrder": 0
+        },
+        {
+          "label": "Medical certificate (< 12 months)",
+          "dueDaysBeforeRace": 30,
+          "sortOrder": 1
+        },
+        {
+          "label": "Trail experience declaration",
+          "dueDaysBeforeRace": 30,
+          "sortOrder": 2
+        }
+      ],
+      "timezone": "Europe/Zurich",
+      "year": 2026,
+      "fillProvenance": "ESTIMATED"
+    },
+    {
+      "slug": "chicago-marathon",
+      "name": "Chicago Marathon",
+      "city": "Chicago",
+      "country": "USA",
+      "countryCode": "US",
+      "region": "North America",
+      "lat": 41.9,
+      "lng": -87.6,
+      "date": "2026-10-11",
+      "elevGainM": 70,
+      "elevProfile": [
+        21,
+        20,
+        22,
+        21,
+        23,
+        20,
+        22,
+        21,
+        20,
+        22,
+        21,
+        20
+      ],
+      "blurb": "Skyscraper canyons, deafening crowds, and deep-dish carb loading.",
+      "weatherTypical": "8–16°C · windy",
+      "stayHint": "The Loop · from $160/night",
+      "tags": [
+        "Major",
+        "Flat",
+        "Loud crowds"
+      ],
+      "website": "https://www.chicagomarathon.com",
+      "regStatus": "LOTTERY_OPEN",
+      "fillPct": 72,
+      "currentPriceCents": 23000,
+      "currency": "USD",
+      "tripEstCents": 145000,
+      "hasScene": true,
+      "tiers": [
+        {
+          "label": "Lottery entry",
+          "priceCents": 23000,
+          "status": "OPEN",
+          "deadline": "2026-07-16",
+          "sortOrder": 0
+        },
+        {
+          "label": "Time qualifier",
+          "priceCents": 23000,
+          "status": "OPEN",
+          "sortOrder": 1
+        }
+      ],
+      "docs": [
+        {
+          "label": "Passport + US ESTA/visa",
+          "dueDaysBeforeRace": 60,
+          "sortOrder": 0
+        },
+        {
+          "label": "Qualifying result (if TQ)",
+          "dueDaysBeforeRace": 60,
+          "sortOrder": 1
+        },
+        {
+          "label": "Travel insurance recommended",
+          "dueDaysBeforeRace": 30,
+          "sortOrder": 2
+        }
+      ],
+      "timezone": "America/Chicago",
+      "year": 2026,
+      "fillProvenance": "ESTIMATED"
+    },
+    {
+      "slug": "tokyo-marathon",
+      "name": "Tokyo Marathon",
+      "city": "Tokyo",
+      "country": "Japan",
+      "countryCode": "JP",
+      "region": "Asia",
+      "lat": 35.7,
+      "lng": 139.7,
+      "date": "2027-03-07",
+      "elevGainM": 90,
+      "elevProfile": [
+        30,
+        26,
+        24,
+        22,
+        21,
+        20,
+        21,
+        20,
+        22,
+        21,
+        20,
+        20
+      ],
+      "blurb": "Neon, temples, and the politest 42 kilometres on the calendar.",
+      "weatherTypical": "5–13°C · cool",
+      "stayHint": "Shinjuku · from ¥14,000/night",
+      "tags": [
+        "Major",
+        "Urban",
+        "Hard to enter"
+      ],
+      "website": "https://www.marathon.tokyo",
+      "regStatus": "OPENS_SOON",
+      "fillPct": 0,
+      "currentPriceCents": 13000,
+      "currency": "EUR",
+      "tripEstCents": 160000,
+      "hasScene": true,
+      "tiers": [
+        {
+          "label": "Lottery entry",
+          "priceCents": 13000,
+          "status": "UPCOMING",
+          "deadline": "2026-08-31",
+          "sortOrder": 0
+        }
+      ],
+      "docs": [
+        {
+          "label": "Passport",
+          "dueDaysBeforeRace": 60,
+          "sortOrder": 0
+        },
+        {
+          "label": "Japan entry requirements",
+          "dueDaysBeforeRace": 60,
+          "sortOrder": 1
+        },
+        {
+          "label": "Medical self-check",
+          "dueDaysBeforeRace": 30,
+          "sortOrder": 2
+        }
+      ],
+      "timezone": "Asia/Tokyo",
+      "year": 2027,
+      "fillProvenance": "ESTIMATED"
+    },
+    {
+      "slug": "cape-town-marathon",
+      "name": "Cape Town Marathon",
+      "city": "Cape Town",
+      "country": "South Africa",
+      "countryCode": "ZA",
+      "region": "Africa",
+      "lat": -33.9,
+      "lng": 18.4,
+      "date": "2026-10-18",
+      "elevGainM": 320,
+      "elevProfile": [
+        20,
+        34,
+        30,
+        44,
+        38,
+        50,
+        42,
+        54,
+        40,
+        48,
+        34,
+        30
+      ],
+      "blurb": "Two oceans, one mountain, and Africa's fastest-growing major-in-waiting.",
+      "weatherTypical": "13–21°C · coastal breeze",
+      "stayHint": "V&A Waterfront · from €80/night",
+      "tags": [
+        "Scenic",
+        "Coastal",
+        "Value"
+      ],
+      "website": "https://www.capetownmarathon.com",
+      "regStatus": "OPEN",
+      "fillPct": 47,
+      "currentPriceCents": 7000,
+      "currency": "EUR",
+      "tripEstCents": 115000,
+      "hasScene": true,
+      "tiers": [
+        {
+          "label": "Early bird",
+          "priceCents": 5500,
+          "status": "SOLD",
+          "sortOrder": 0
+        },
+        {
+          "label": "Standard",
+          "priceCents": 7000,
+          "status": "OPEN",
+          "sortOrder": 1
+        }
+      ],
+      "docs": [
+        {
+          "label": "Passport",
+          "dueDaysBeforeRace": 45,
+          "sortOrder": 0
+        }
+      ],
+      "timezone": "Africa/Johannesburg",
+      "year": 2026,
+      "fillProvenance": "ESTIMATED"
+    },
+    {
+      "slug": "amsterdam-marathon",
+      "name": "Amsterdam Marathon",
+      "city": "Amsterdam",
+      "country": "Netherlands",
+      "countryCode": "NL",
+      "region": "Europe",
+      "lat": 52.4,
+      "lng": 4.9,
+      "date": "2026-10-18",
+      "elevGainM": 30,
+      "elevProfile": [
+        20,
+        21,
+        20,
+        22,
+        21,
+        20,
+        21,
+        22,
+        20,
+        21,
+        20,
+        21
+      ],
+      "blurb": "Canal-side kilometres and a finish inside the 1928 Olympic stadium.",
+      "weatherTypical": "9–15°C · chance of rain",
+      "stayHint": "De Pijp · from €120/night",
+      "tags": [
+        "Flat",
+        "Fast",
+        "Stadium finish"
+      ],
+      "website": "https://www.tcsamsterdammarathon.nl",
+      "regStatus": "FILLING_FAST",
+      "fillPct": 91,
+      "currentPriceCents": 10000,
+      "currency": "EUR",
+      "tripEstCents": 52000,
+      "hasScene": true,
+      "tiers": [
+        {
+          "label": "Tier 1",
+          "priceCents": 8000,
+          "status": "SOLD",
+          "sortOrder": 0
+        },
+        {
+          "label": "Tier 2",
+          "priceCents": 10000,
+          "status": "OPEN",
+          "deadline": "2026-09-01",
+          "sortOrder": 1
+        }
+      ],
+      "docs": [
+        {
+          "label": "ID",
+          "dueDaysBeforeRace": 30,
+          "sortOrder": 0
+        }
+      ],
+      "timezone": "Europe/Amsterdam",
+      "year": 2026,
+      "fillProvenance": "ESTIMATED"
+    },
+    {
+      "slug": "queenstown-marathon",
+      "name": "Queenstown Marathon",
+      "city": "Queenstown",
+      "country": "New Zealand",
+      "countryCode": "NZ",
+      "region": "Oceania",
+      "lat": -45.0,
+      "lng": 168.7,
+      "date": "2026-11-21",
+      "elevGainM": 240,
+      "elevProfile": [
+        30,
+        40,
+        34,
+        54,
+        44,
+        60,
+        50,
+        64,
+        54,
+        58,
+        44,
+        38
+      ],
+      "blurb": "Lakes, peaks, and trails — a race that doubles as a honeymoon.",
+      "weatherTypical": "8–17°C · spring sun",
+      "stayHint": "Lake Esplanade · from NZ$150/night",
+      "tags": [
+        "Scenic",
+        "Trail-ish",
+        "Lake views"
+      ],
+      "website": "https://www.queenstown-marathon.co.nz",
+      "regStatus": "OPEN",
+      "fillPct": 38,
+      "currentPriceCents": 11500,
+      "currency": "EUR",
+      "tripEstCents": 230000,
+      "hasScene": true,
+      "tiers": [
+        {
+          "label": "Standard",
+          "priceCents": 11500,
+          "status": "OPEN",
+          "sortOrder": 0
+        }
+      ],
+      "docs": [
+        {
+          "label": "Passport + NZeTA",
+          "dueDaysBeforeRace": 45,
+          "sortOrder": 0
+        }
+      ],
+      "timezone": "Pacific/Auckland",
+      "year": 2026,
+      "fillProvenance": "ESTIMATED"
+    }
+  ]
+}

@@ -1,0 +1,440 @@
+// Stridecation data model — see docs/DATA_MODEL.md for the guide.
+// Core design: RaceSeries (recurring identity) → RaceEdition (a specific year).
+// Everything time/registration-bound hangs off the Edition; community and
+// identity hang off the Series.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- enums ----------
+
+enum RegStatus {
+  OPEN
+  FILLING_FAST
+  LOTTERY_OPEN
+  LOTTERY_CLOSED
+  OPENS_SOON
+  SOLD_OUT
+  CANCELLED
+}
+
+enum TierStatus {
+  UPCOMING
+  OPEN
+  SOLD
+  CLOSED
+}
+
+enum FillProvenance {
+  REPORTED     // organizer publishes the number
+  ESTIMATED    // derived from tier sellouts / announcements
+  INFERRED     // model/velocity inference from snapshots
+  CROWDSOURCED // blended from user registration signals
+}
+
+enum ChangeKind {
+  PRICE
+  CAPACITY
+  STATUS
+  DEADLINE
+  LOTTERY
+}
+
+enum NotifKind {
+  PRICE
+  CAPACITY
+  DEADLINE
+  LOTTERY
+  SYSTEM
+}
+
+enum SignalKind {
+  REGISTERED    // "I registered today"
+  PRICE_PAID    // "I paid X"
+  SOLD_OUT_SEEN // "registration showed sold out for me"
+}
+
+enum PostKind {
+  GENERAL
+  STAY
+  SHAKEOUT
+}
+
+enum TrainingLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+// ---------- core domain ----------
+
+model RaceSeries {
+  id             String  @id @default(cuid())
+  slug           String  @unique // "valencia-marathon"
+  sport          String  @default("marathon")
+  name           String
+  city           String
+  country        String
+  countryCode    String  @db.VarChar(2)
+  region         String
+  lat            Float
+  lng            Float
+  elevGainM      Int?
+  elevProfile    Json? // number[12] relative elevation (course rarely changes)
+  blurb          String?
+  weatherTypical String?
+  stayHint       String?
+  tags           String[]
+  website        String?
+  hasScene       Boolean @default(false)
+
+  editions RaceEdition[]
+  posts    Post[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([region])
+}
+
+model RaceEdition {
+  id                String         @id @default(cuid())
+  seriesId          String
+  series            RaceSeries     @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  year              Int
+  date              DateTime // race day, stored UTC; interpret via timezone
+  timezone          String // IANA, e.g. "Europe/Madrid" — ALL deadline math uses this
+  distanceKm        Float          @default(42.195)
+  regStatus         RegStatus      @default(OPENS_SOON)
+  fillPct           Int            @default(0)
+  fillProvenance    FillProvenance @default(ESTIMATED)
+  currentPriceCents Int?
+  currency          String         @default("EUR") @db.VarChar(3)
+  tripEstCents      Int? // editorial estimate: entry + flights + 3 nights
+  registrationUrl   String?
+  sourceConfig      Json? // adapter config, e.g. { adapter: "html", selectors: {...} }
+
+  tiers         PriceTier[]
+  snapshots     RaceSnapshot[]
+  changes       RaceChangeEvent[]
+  follows       Follow[]
+  docs          DocumentRequirement[]
+  plans         TrainingPlan[]
+  meetups       Meetup[]
+  notifications Notification[]
+  signals       RegistrationSignal[]
+  posts         Post[] // optional edition tag on series posts
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([seriesId, year])
+  @@index([date])
+  @@index([regStatus, date])
+}
+
+model PriceTier {
+  id         String      @id @default(cuid())
+  editionId  String
+  edition    RaceEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  label      String
+  priceCents Int
+  status     TierStatus  @default(UPCOMING)
+  deadline   DateTime? // interpret in edition.timezone
+  sortOrder  Int         @default(0)
+
+  @@index([editionId])
+}
+
+// ---------- ingestion / live intel ----------
+
+model RaceSnapshot {
+  id             String          @id @default(cuid())
+  editionId      String
+  edition        RaceEdition     @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  source         String // "manual" | "html" | "crowd" | ...
+  capturedAt     DateTime        @default(now())
+  regStatus      RegStatus?
+  fillPct        Int?
+  fillProvenance FillProvenance?
+  tiers          Json? // observed tier array
+  raw            Json // full payload for audit — NEVER delete; training data for forecasting
+
+  @@index([editionId, capturedAt])
+}
+
+model RaceChangeEvent {
+  id         String      @id @default(cuid())
+  editionId  String
+  edition    RaceEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  kind       ChangeKind
+  detectedAt DateTime    @default(now())
+  before     Json
+  after      Json
+  message    String // human-readable, used as notification body seed
+  dedupeKey  String // e.g. "CAPACITY:90" — unique per edition, so re-opened years reset naturally
+
+  fanoutJob     FanoutJob?
+  notifications Notification[]
+
+  @@unique([editionId, dedupeKey])
+  @@index([editionId, detectedAt])
+}
+
+// Outbox: written in the SAME transaction as the change event; a worker claims
+// pending jobs and batch-creates notifications. Keeps the hot transaction tiny.
+model FanoutJob {
+  id            String          @id @default(cuid())
+  changeEventId String          @unique
+  changeEvent   RaceChangeEvent @relation(fields: [changeEventId], references: [id], onDelete: Cascade)
+  status        String          @default("PENDING") // PENDING | PROCESSING | DONE | FAILED
+  attempts      Int             @default(0)
+  createdAt     DateTime        @default(now())
+  processedAt   DateTime?
+
+  @@index([status, createdAt])
+}
+
+// Crowdsourced intel — "Waze for race entries". One tap: I registered / I paid X.
+model RegistrationSignal {
+  id         String      @id @default(cuid())
+  editionId  String
+  edition    RaceEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind       SignalKind
+  priceCents Int?
+  createdAt  DateTime    @default(now())
+
+  @@unique([editionId, userId, kind])
+  @@index([editionId, createdAt])
+}
+
+// ---------- users & follow ----------
+
+model User {
+  id                 String    @id @default(cuid())
+  email              String    @unique
+  name               String?
+  image              String?
+  homeAirport        String?   @db.VarChar(3) // IATA
+  locale             String    @default("en")
+  consentEmailAlerts Boolean   @default(false) // explicit GDPR consent, set at signup
+  emailVerified      DateTime?
+
+  accounts      Account[]
+  sessions      Session[]
+  follows       Follow[]
+  docStatuses   UserDocumentStatus[]
+  notifications Notification[]
+  plans         TrainingPlan[]
+  posts         Post[]
+  replies       Reply[]
+  rsvps         MeetupRSVP[]
+  reports       Report[]
+  signals       RegistrationSignal[]
+
+  createdAt DateTime @default(now())
+}
+
+model Follow {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  editionId String
+  edition   RaceEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  alertsOn  Boolean     @default(true)
+  createdAt DateTime    @default(now())
+
+  @@unique([userId, editionId])
+  @@index([editionId])
+}
+
+// ---------- documents ----------
+
+model DocumentRequirement {
+  id                String      @id @default(cuid())
+  editionId         String
+  edition           RaceEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  label             String
+  description       String?
+  dueDaysBeforeRace Int         @default(30)
+  sortOrder         Int         @default(0)
+
+  statuses UserDocumentStatus[]
+
+  @@index([editionId])
+}
+
+model UserDocumentStatus {
+  id            String              @id @default(cuid())
+  userId        String
+  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  requirementId String
+  requirement   DocumentRequirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  done          Boolean             @default(false)
+  doneAt        DateTime?
+
+  @@unique([userId, requirementId])
+}
+
+// ---------- notifications ----------
+
+model Notification {
+  id            String           @id @default(cuid())
+  userId        String
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  editionId     String?
+  edition       RaceEdition?     @relation(fields: [editionId], references: [id], onDelete: SetNull)
+  changeEventId String?
+  changeEvent   RaceChangeEvent? @relation(fields: [changeEventId], references: [id], onDelete: SetNull)
+  kind          NotifKind
+  title         String
+  body          String
+  actionLabel   String?
+  actionUrl     String?
+  emailedAt     DateTime?
+  readAt        DateTime?
+  createdAt     DateTime         @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+}
+
+// ---------- training ----------
+
+model TrainingPlan {
+  id        String            @id @default(cuid())
+  userId    String
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  editionId String
+  edition   RaceEdition       @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  level     TrainingLevel     @default(INTERMEDIATE)
+  goalTime  String? // "3:45"
+  weeks     Int
+  startDate DateTime
+  sessions  TrainingSession[]
+  createdAt DateTime          @default(now())
+
+  @@unique([userId, editionId])
+}
+
+model TrainingSession {
+  id          String       @id @default(cuid())
+  planId      String
+  plan        TrainingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  date        DateTime
+  title       String // "Long run 26 km"
+  detail      String?
+  completedAt DateTime?
+
+  @@index([planId, date])
+}
+
+// ---------- community (series-scoped for continuity across years) ----------
+
+model Post {
+  id        String       @id @default(cuid())
+  seriesId  String
+  series    RaceSeries   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  editionId String? // optional: tag a post to a specific year
+  edition   RaceEdition? @relation(fields: [editionId], references: [id], onDelete: SetNull)
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      PostKind     @default(GENERAL)
+  body      String
+  createdAt DateTime     @default(now())
+  replies   Reply[]
+
+  @@index([seriesId, createdAt])
+}
+
+model Reply {
+  id        String   @id @default(cuid())
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([postId, createdAt])
+}
+
+model Meetup {
+  id        String       @id @default(cuid())
+  editionId String
+  edition   RaceEdition  @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  userId    String
+  title     String
+  detail    String?
+  location  String?
+  startsAt  DateTime // interpret in edition.timezone
+  createdAt DateTime     @default(now())
+  rsvps     MeetupRSVP[]
+
+  @@index([editionId, startsAt])
+}
+
+model MeetupRSVP {
+  id       String @id @default(cuid())
+  meetupId String
+  meetup   Meetup @relation(fields: [meetupId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([meetupId, userId])
+}
+
+model Report {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetType String // "post" | "reply"
+  targetId   String
+  reason     String?
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+}
+
+// ---------- Auth.js (NextAuth v5) adapter models ----------
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expires      DateTime
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}

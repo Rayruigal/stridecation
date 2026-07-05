@@ -1,0 +1,17 @@
+{
+  "name": "stridecation",
+  "private": true,
+  "packageManager": "pnpm@9.0.0",
+  "scripts": {
+    "dev": "pnpm --filter web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "e2e": "pnpm --filter web e2e",
+    "db:migrate": "pnpm --filter @stridecation/db migrate",
+    "db:seed": "pnpm --filter @stridecation/db seed",
+    "db:studio": "pnpm --filter @stridecation/db studio",
+    "ingest:once": "pnpm --filter @stridecation/ingestion once"
+  }
+}

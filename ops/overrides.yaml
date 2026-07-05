@@ -1,0 +1,16 @@
+# Manual-adapter data: curated/demo observations for the live-intel pipeline.
+# `pnpm ingest:once` with the manual adapter reads this file. Edit a value and
+# re-run to see change events, race updates, and follower notifications fire.
+# (Phase 3 acceptance test: bump valencia fillPct 84 -> 91.)
+
+valencia-marathon:
+  fillPct: 84
+  regStatus: OPEN
+  tiers:
+    - { label: "Tier 1", priceCents: 7500, status: SOLD }
+    - { label: "Tier 2", priceCents: 9500, status: OPEN, deadline: 2026-07-31 }
+    - { label: "Tier 3", priceCents: 12000, status: UPCOMING }
+
+amsterdam-marathon:
+  fillPct: 91
+  regStatus: FILLING_FAST
