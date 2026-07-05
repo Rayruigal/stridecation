@@ -1,0 +1,65 @@
+# CI — required by GOAL.md's definition of done and SECURITY.md (audit, secret scan).
+# Suites are additive by phase: typecheck/lint/test run from Phase 0, e2e once
+# apps/web exists (the guard step keeps the workflow green on the bare scaffold).
+name: ci
+
+on:
+  push:
+    branches: [main, 'phase-*']
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: stridecation
+          POSTGRES_PASSWORD: stridecation
+          POSTGRES_DB: stridecation
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U stridecation"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+    env:
+      DATABASE_URL: postgresql://stridecation:stridecation@localhost:5432/stridecation
+      REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile || pnpm install --no-frozen-lockfile
+
+      - name: Audit dependencies (fail on high)
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm audit --audit-level high
+          else
+            echo 'No lockfile yet (pre-Phase 0) — skipping audit'
+          fi
+
+      - name: Secret patterns in diff
+        run: |
+          ! git grep -nE '(sk-[A-Za-z0-9]{20,}|re_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC )?PRIVATE KEY)' \
+            -- ':!.github/workflows/ci.yml' || { echo 'Secret-like pattern found'; exit 1; }
+
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+
+      - name: e2e (once apps/web exists)
+        run: |
+          if [ -f apps/web/package.json ]; then
+            pnpm e2e
+          else
+            echo 'apps/web not created yet (pre-Phase 0) — skipping e2e'
+          fi
