@@ -237,6 +237,7 @@ model User {
   posts         Post[]
   replies       Reply[]
   rsvps         MeetupRSVP[]
+  meetups       Meetup[]
   reports       Report[]
   signals       RegistrationSignal[]
 
@@ -303,6 +304,9 @@ model Notification {
   readAt        DateTime?
   createdAt     DateTime         @default(now())
 
+  // Fan-out idempotency: a retried FanoutJob must never double-notify.
+  // NULL changeEventId (SYSTEM notifications) is exempt per Postgres semantics.
+  @@unique([userId, changeEventId])
   @@index([userId, createdAt])
   @@index([userId, readAt])
 }
@@ -372,6 +376,7 @@ model Meetup {
   editionId String
   edition   RaceEdition  @relation(fields: [editionId], references: [id], onDelete: Cascade)
   userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   title     String
   detail    String?
   location  String?
