@@ -1,6 +1,9 @@
 // packages/ingestion/src/adapters/types.ts
 // SourceAdapter contract — see docs/ARCHITECTURE.md § Ingestion.
-// Implemented in Phase 3. Two adapters ship in MVP: "manual" and "html".
+// OBSERVES a race we already track (→ RaceObservation → diff engine). For
+// DISCOVERY of new races (creating series/edition rows), see the separate
+// CatalogSource in ../catalog/types.ts and docs/ADAPTERS.md.
+// Implemented in Phase 3. Two observation adapters ship in MVP: "manual" and "html".
 
 import type { RaceObservation } from "@stridecation/shared";
 
