@@ -56,10 +56,11 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
 
-      - name: e2e (once apps/web exists)
+      - name: e2e (once a Playwright suite exists — Phase 1)
         run: |
-          if [ -f apps/web/package.json ]; then
+          if [ -f apps/web/playwright.config.ts ]; then
+            pnpm exec playwright install --with-deps chromium
             pnpm e2e
           else
-            echo 'apps/web not created yet (pre-Phase 0) — skipping e2e'
+            echo 'No Playwright config yet (pre-Phase 1) — skipping e2e'
           fi

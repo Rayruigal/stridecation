@@ -5,21 +5,28 @@ reading this file and ends by updating it. Keep it short; move history to the
 log at the bottom. Machine-read line: STATUS must be one of
 RUNNING | PHASE_GATE | BLOCKED | DONE.
 
-STATUS: RUNNING
+STATUS: PHASE_GATE
 CURRENT_PHASE: 0
-ITERATION: 0
+ITERATION: 1
 
 ## Now / Next
 
-- NOW: (task the current iteration is executing — one task only)
-- NEXT: (best guess, may be revised)
+- NOW: Phase 0 complete — awaiting gate (test-runner/reviewer/ux-tester + human sign-off)
+- NEXT: Phase 1 — Discovery (races API + list/map/detail UI)
 
 ## Phase 0 checklist (mirror of plan criteria — check only with evidence)
 
-- [ ] docker compose + migrate + seed succeed from clean checkout — evidence:
-- [ ] pnpm dev serves on :3000 — evidence:
-- [ ] db:studio shows 8 races with tiers and doc requirements — evidence:
-- [ ] pnpm typecheck passes across workspaces — evidence:
+- [x] docker compose + migrate + seed succeed from clean checkout — evidence:
+      `docker compose up -d` (postgres+redis Up); `prisma migrate dev --name init`
+      applied migration 20260705161826_init; `pnpm db:seed` → "8 series, 8 editions,
+      14 tiers, 16 doc requirements"; re-run identical (idempotent)
+- [x] pnpm dev serves on :3000 — evidence: curl → HTTP 200, "✓ Ready in 359ms",
+      "GET / 200"
+- [x] db:studio shows 8 races with tiers and doc requirements — evidence: direct
+      Prisma query listed all 8 series, each ed=1 with tiers 1–3 and docs 1–3,
+      all 8 editions carry an IANA timezone (studio is the GUI over the same data)
+- [x] pnpm typecheck passes across workspaces — evidence: `pnpm -r typecheck` →
+      shared/db/ingestion/web all "Done"
 
 (When a phase completes, append the next phase's criteria here from
 docs/IMPLEMENTATION_PLAN.md — copy them verbatim, never paraphrase.)
