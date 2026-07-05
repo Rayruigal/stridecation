@@ -1,11 +1,15 @@
 // Idempotent seed (Phase 0). Each races.json entry creates one RaceSeries
 // (keyed by slug) + its RaceEdition (keyed by [seriesId, year]), with tiers and
-// document requirements replaced on every run. Money is already integer cents;
-// date-only strings are stored as UTC midnight and interpreted in edition.timezone
-// for all deadline math (see CLAUDE.md conventions). Safe to re-run.
+// document requirements replaced on every run. Money is already integer cents.
+// Date-only strings are materialized to the UTC instant of a wall-clock time IN
+// edition.timezone (race day = local noon, deadline = local end-of-day) so they
+// round-trip to the same calendar date in every zone — a fixed UTC hour would
+// roll the date back a day for western zones (see @stridecation/shared/datetime).
+// Safe to re-run.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PrismaClient, type Prisma } from "@prisma/client";
+import { raceDateToUtc, deadlineToUtc } from "@stridecation/shared";
 
 const prisma = new PrismaClient();
 
@@ -52,12 +56,6 @@ interface SeedRace {
   registrationUrl?: string;
   tiers?: SeedTier[];
   docs?: SeedDoc[];
-}
-
-/** Date-only string → UTC midnight. Deadline day-end math happens later in the
- *  edition timezone; storage is a stable UTC instant. */
-function dateOnly(s: string): Date {
-  return new Date(`${s}T00:00:00.000Z`);
 }
 
 async function main() {
@@ -107,7 +105,7 @@ async function main() {
 
     const editionData = {
       year: r.year,
-      date: dateOnly(r.date),
+      date: raceDateToUtc(r.date, r.timezone),
       timezone: r.timezone,
       distanceKm: r.distanceKm ?? 42.195,
       regStatus: r.regStatus,
@@ -134,7 +132,7 @@ async function main() {
           label: t.label,
           priceCents: t.priceCents,
           status: t.status,
-          deadline: t.deadline ? dateOnly(t.deadline) : null,
+          deadline: t.deadline ? deadlineToUtc(t.deadline, r.timezone) : null,
           sortOrder: t.sortOrder,
         })),
       });

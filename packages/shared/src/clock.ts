@@ -10,7 +10,6 @@ export interface Clock {
   now(): Date;
 }
 
-// eslint-disable-next-line no-restricted-syntax -- the one sanctioned Date source
 export const systemClock: Clock = { now: () => new Date() };
 
 /** Deterministic clock for tests: `new FixedClock("2026-07-31T12:00:00Z")`. */

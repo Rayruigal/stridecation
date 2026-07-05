@@ -54,4 +54,11 @@ docs/IMPLEMENTATION_PLAN.md — copy them verbatim, never paraphrase.)
 
 ## Iteration log (newest first, one line each)
 
+2026-07-05 #1 phase-0 — scaffold + data layer; gate: test-runner GREEN, reviewer
+REQUEST CHANGES (2 blockers) → fixed: (1) tz-correct date storage (raceDateToUtc/
+deadlineToUtc in shared, +unit tests incl. Chicago round-trip; found+fixed a ms
+over-correction bug), (2) CI green (passWithNoTests, `pnpm run` not bare `pnpm test`,
+vitest→^3.2.6 + vite override for audit). Also: clock ESLint ban extended repo-wide
+(db+ingestion). typecheck/lint/test/audit(high)/dev all green.
+
 <!-- e.g.: 2026-07-06 #12 phase-1 — implemented GET /api/races filters; unit tests 14/14; commit a1b2c3 -->
