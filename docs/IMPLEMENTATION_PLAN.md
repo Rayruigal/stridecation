@@ -2,8 +2,14 @@
 
 Goal: a sport-vacation platform, starting with marathons. Users discover races by
 destination/month/region, follow races to get live intel (price tiers, capacity,
-lottery windows), manage registration documents, follow a training plan, and join
-race-scoped communities.
+lottery windows), manage registration documents, start their race collection
+(the keep pillar), and see the runners going where they're going.
+
+> Re-scoped July 2026 after the four-perspective product review: the training
+> plan generator and full community UGC moved post-MVP; a keep-pillar v0
+> (collection map + shareable trip page) moved in; the "I registered" signal
+> chip moved up to Phase 2 so crowd history accrues from the first user.
+> J5/J6 in docs/USER_JOURNEYS.md (human-owned) need an owner alignment pass.
 
 The clickable design reference lives at `design/prototype-v2.jsx`. It defines the
 visual language, screens, interaction model, and data shapes. Port it faithfully;
@@ -100,7 +106,8 @@ Acceptance criteria:
 Tasks:
 1. Auth.js (NextAuth v5) with email magic-link (Resend) + Google OAuth. Prisma adapter
    (auth models already in schema).
-2. `POST/DELETE /api/races/[id]/follow`; optimistic UI on the Follow button (card + detail).
+2. `POST/DELETE /api/editions/[editionId]/follow`; optimistic UI on the Follow
+   button (card + detail).
 3. Follow celebration toast (port from prototype: scene background, "You're going to {city}").
 4. `/my-races`: followed races as scene cards with day countdowns; document checklist
    per race backed by `UserDocumentStatus` (`PATCH /api/me/docs/[requirementId]`);
@@ -112,7 +119,13 @@ Tasks:
    transactional auth email is separate. See SECURITY.md.
 8. Idempotency: honor an `Idempotency-Key` header on POST endpoints (follow, later
    posts/signals) — mobile double-taps must not duplicate.
-9. STRETCH (human decides at gate, not the loop): follow-by-email for anonymous
+9. "I registered ✓" chip (pulled forward from Phase 3.5 so signal history starts
+   accruing with the first user): `POST /api/editions/[editionId]/signals` for
+   kind REGISTERED only, one-tap chip on followed race detail + My Races card,
+   idempotent per (edition, user, kind). The crowd-blend pipeline stays in
+   Phase 3.5; until then signals are stored and shown as raw social proof
+   ("N runners registered this week").
+10. STRETCH (human decides at gate, not the loop): follow-by-email for anonymous
    users — capture email + follow without an account, magic-link upgrade later.
    Big funnel win (journey J3 hits sign-in at peak intent); small scope.
 
@@ -120,6 +133,8 @@ Acceptance criteria:
 - [ ] Sign in → follow Valencia → appears in My Races with countdown; unfollow removes it
 - [ ] Doc checkbox state persists across sessions; deadline shows a real date
 - [ ] Following is required for doc tracking; anonymous users hitting Follow get the sign-in flow
+- [ ] "I registered ✓" chip: tap creates a signal row, re-tap is idempotent,
+      count shows on the detail page
 - [ ] e2e: full follow loop passes
 
 ---
@@ -132,18 +147,20 @@ Architecture: see `docs/ARCHITECTURE.md`. Package: `packages/ingestion`.
 
 Tasks:
 1. Implement the `SourceAdapter` interface (stub in `src/adapters/types.ts`):
-   `fetch(race) → RaceObservation` (price tiers, fillPct estimate, regStatus, raw payload).
+   `fetch(edition) → RaceObservation` (price tiers, fillPct estimate, regStatus, raw payload).
    Ship two adapters:
    - `manual` — reads overrides from an `ops/overrides.yaml` file (lets you demo/curate
      without scraping)
-   - `html` — config-driven scraper (CSS selectors per race stored in `Race.sourceConfig`
-     JSON) using fetch + cheerio. **Respect robots.txt, 1 req/race/hour max, identify
+   - `html` — config-driven scraper (CSS selectors per race stored in
+     `RaceEdition.sourceConfig` JSON) using fetch + cheerio. **Respect robots.txt, 1 req/race/hour max, identify
      with a honest User-Agent, exponential backoff.** No headless browser in MVP.
 2. Poller: BullMQ repeatable job (Redis) enqueues one job per active race per hour;
    worker runs adapter, writes `RaceSnapshot`.
-3. Diff engine (`src/diff.ts`): compare latest snapshot to race state; on material change
+3. Diff engine (`src/diff.ts`): compare latest snapshot to edition state; on material change
    (tier price/status, fillPct threshold crossings at 70/90/100, regStatus change,
-   deadline within 14/7/3/1 days) write `RaceChangeEvent` and update the `Race` row.
+   deadline within 14/7/3/1 days) write `RaceChangeEvent` and update the `RaceEdition` row.
+   Parse anomalies (implausible deltas, missing selectors) quarantine instead of
+   alerting — see ARCHITECTURE.md § Alert accuracy SLOs.
 4. Alert fan-out via **outbox**: the diff transaction writes RaceChangeEvent rows,
    updates the edition, and inserts a `FanoutJob` — and nothing else (keep it tiny).
    A worker claims PENDING jobs and batch-creates `Notification` rows for followers
@@ -181,11 +198,12 @@ Acceptance criteria:
 publish nothing, and create a moat no scraper can copy.
 
 Tasks:
-1. `POST /api/editions/[id]/signals` — kinds: REGISTERED, PRICE_PAID (with amount),
-   SOLD_OUT_SEEN. Idempotent per (edition, user, kind). Rate-limited.
-2. UI: on a followed race's detail + My Races card, a one-tap "I registered ✓" chip;
-   after tapping, optional "what did you pay?" quick input. Frictionless, dismissible,
-   never nags twice.
+1. Extend Phase 2's `POST /api/editions/[editionId]/signals` (REGISTERED shipped
+   there) with kinds PRICE_PAID (with amount) and SOLD_OUT_SEEN. Idempotent per
+   (edition, user, kind). Rate-limited.
+2. UI: after the "I registered ✓" tap (Phase 2), optional "what did you pay?"
+   quick input; a SOLD_OUT_SEEN report affordance on OPEN races. Frictionless,
+   dismissible, never nags twice.
 3. Blend: a `crowd` pseudo-adapter aggregates recent signals into observations
    (e.g., N REGISTERED signals/week → velocity input; median PRICE_PAID vs current
    tier → price confirmation; ≥3 SOLD_OUT_SEEN → urgent status check). Flows through
@@ -201,45 +219,80 @@ Acceptance criteria:
 
 ---
 
-## Phase 4 — Training
+## Phase 4 — Keep pillar v0: collection map & shareable race page
 
-**Goal:** retention feature, deliberately thin. Do not over-build.
+**Goal:** the brand's payoff, minimally. A Milemoir with no memoir is a name/product
+mismatch (BRAND.md: "the Race Book is where the brand pays off"), and a 2-races-a-year
+product needs a reason to open the app between planning cycles. This pulls the
+smallest valuable slice of post-MVP Phases 7–8 forward.
+
+> Training was cut from the MVP here (July 2026 re-scope): Runna/Garmin own it,
+> a thin generator added liability surface and zero differentiation, and the
+> prototype's training panel becomes a link-out card. The generator, plan
+> models, and ICS export move to the post-MVP roadmap. The prototype remains
+> the visual reference for everything except the training panel — this is a
+> sanctioned deviation.
+
+Schema note: this phase adds one model via migration — `RaceParticipation`
+(userId, editionId unique pair; ranAt, timeSeconds?, shareId? for the opt-in
+public page). Prisma models TrainingPlan/TrainingSession stay in the schema but
+dormant (post-MVP), like Post/Reply.
 
 Tasks:
-1. Plan generator: given race date, goal time, current weekly km → 12–22 week plan from
-   3 templates (beginner/intermediate/advanced), stored as `TrainingPlan` + `TrainingSession`.
-2. `/my-races` training panel: current week view per prototype (today highlighted,
-   tap to mark done).
-3. `GET /api/me/plan/[raceId]/ics` — calendar export of sessions.
-4. Strava: **link-out only** in MVP (no OAuth sync yet); leave an adapter seam.
-5. Health disclaimer (SECURITY.md wording) on every plan view and in the ICS
-   description; injury-symptom language routes to "see a professional".
+1. Collection map ("places known by foot"): a personal world map that fills in
+   as you race — auto-derived from past editions in My Races (edition date <
+   today), countries shaded, World Marathon Majors starred. RaceRaves'
+   50-states mechanic, globalized. `GET /api/me/collection`.
+2. Mark-as-run affordance: a past-dated followed edition shows "Did you run it?"
+   → one tap adds it to the collection (no result import in MVP; time/splits
+   are manual optional fields).
+3. Shareable race page: `/trips/[shareId]` — public, opt-in per race: scene
+   hero, race + date, "N days to go" or finish date, meetups attended count.
+   OG image from the scene SVG. This is the social artifact the GTM plan
+   spreads.
+4. Training link-out card in `/my-races`: goal time + race-week countdown +
+   "Build your plan with Runna / Garmin Coach →" (plain links, adapter seam
+   for a future generator). No plan storage, no sessions, no health-advice
+   surface (drops the SECURITY.md training-disclaimer obligation from MVP).
 
 Acceptance criteria:
-- [ ] Generating a plan for Valencia (Dec 6) from today yields a plan ending on race week
-- [ ] Sessions toggle done/undone and persist; ICS imports cleanly into Google Calendar
+- [ ] A user with one past edition marked run sees that country shaded and the
+      race listed in their collection
+- [ ] Marking run is idempotent and undoable; collection appears in GDPR export
+- [ ] Share page renders publicly with OG image; a race not opted-in returns 404
+- [ ] Training card links out; no training data is stored anywhere
 
 ---
 
-## Phase 5 — Community
+## Phase 5 — Community v0: social proof & meetups
 
-**Goal:** race-scoped groups reached primarily through race pages ("876 runners going" → group).
+**Goal:** the "you won't be alone" feeling without the empty-room risk. Full UGC
+(posts, replies, composer, moderation) moved post-MVP (July 2026 re-scope): a
+race group with two posts is worse than no group, and free-text moderation is a
+standing cost before an audience exists. What ships is everything social that
+works at N=3 users.
 
 Tasks:
-1. Models are in schema: Post, Reply, Meetup, MeetupRSVP.
-2. Race group page `/races/[slug]/community`: stats row (going / meetups / stay shares),
-   post feed, composer (auth required), meetup cards with RSVP.
-3. Detail-page runners-going row: live count = follower count; taps into the group.
-4. Global `/community` feed = recent posts across followed races, then all races.
-5. Moderation MVP: report button → `Report` row + email to admin; rate limit posts
-   (5/user/hour); profanity filter on the server.
-6. "Share your upcoming race" composer: pick a followed race, post templates
-   (stay share / shakeout / meetup / general).
+1. Race community page `/races/[slug]/community`: stats row (following count /
+   registered-this-week signals / meetups), meetup cards with RSVP. No post
+   feed, no composer — the schema's Post/Reply models stay dormant until the
+   post-MVP community phase.
+2. Detail-page runners row: live count = follower count, honest copy — "876
+   runners following" / "12 registered this week", never "going" (a follower
+   isn't an entrant; the Berlin lottery makes the difference visible).
+3. Meetups: created via ops seeding or by users (title/time/place — structured
+   fields only, no free-text body), RSVP one tap. Report button on meetups →
+   `Report` row + email to admin.
+4. Shakeout-run starter: for races ≤ 14 days out with ≥ 10 followers, ops can
+   pin one "official shakeout" meetup — the Tomas journey (J6) without needing
+   a stranger to post first.
 
 Acceptance criteria:
-- [ ] Post → appears in race group and global feed; reply works; RSVP toggles
-- [ ] Unauthenticated users can read but composing prompts sign-in
-- [ ] Rate limit returns 429 with a friendly message; report creates a Report row
+- [ ] Community page shows honest counts sourced from follows + signals; zero-state
+      copy per prototype ("Quiet here so far") only when counts are truly zero
+- [ ] Meetup create (structured) → card appears; RSVP toggles; report creates a Report row
+- [ ] Unauthenticated users can read; RSVP/create prompts sign-in
+- [ ] No free-text post surface exists anywhere (grep for composer components finds none)
 
 ---
 
@@ -271,7 +324,11 @@ Acceptance criteria:
 - Live flight/hotel pricing (trip estimates stay editorial)
 - Native mobile apps (PWA first)
 - Strava/Garmin OAuth sync
-- Multi-sport (schema is sport-agnostic via `Race.sport`, but UI ships marathon-only)
+- Training plan generator, plan storage, ICS export (July 2026 re-scope — see
+  post-MVP roadmap; MVP ships a link-out card only)
+- Community free-text UGC: posts, replies, composer, profanity moderation
+  (July 2026 re-scope — Phase 5 ships structured meetups + social proof only)
+- Multi-sport (schema is sport-agnostic via `RaceSeries.sport`, but UI ships marathon-only)
 - Any AI/LLM feature — deferred candidates and the eval-first rules live in `docs/AI_ROADMAP.md`
 
 
@@ -290,10 +347,16 @@ payoff of the product and monetization item #2. Schema seam to keep open now:
 nothing blocks it — trips are (user, edition) pairs; journal entries will be a
 new table.
 
-**Phase 8 — Collection map ("places known by foot").** A personal world map that
-fills in as you race: countries, continents, World Marathon Majors stars
-(RaceRaves' 50-states map mechanic, globalized). Auto-derived from completed
-editions in My Races. Retention gold, pure brand fit, small build.
+**Phase 8 — Full community & training.** The July 2026 re-scope moved these out
+of the MVP; they return here once an audience exists. Full community: post feed,
+composer with templates (stay share / shakeout / general), replies, global
+`/community` feed, profanity filter + moderation queue (Post/Reply models are
+already in the schema, dormant). Training: 3-template plan generator
+(`TrainingPlan`/`TrainingSession`), week view, `GET /api/me/plan/[editionId]/ics`
+export, SECURITY.md health disclaimers on every plan surface.
+
+*(The former Phase 8 collection map was pulled into MVP Phase 4 by the same
+re-scope.)*
 
 **Phase 9 — Organizer dashboard.** Demand analytics for race organizers
 (follower counts, geography, follow-velocity after announcements) in exchange

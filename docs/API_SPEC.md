@@ -68,22 +68,25 @@ Body `{ kind: "REGISTERED"|"PRICE_PAID"|"SOLD_OUT_SEEN", priceCents? }`.
 Idempotent per (edition, user, kind) → 201 or 200. Rate limit 10/user/day.
 ### GET /api/editions/[editionId]/signals/summary → `{ registeredThisWeek, medianPaidCents }`
 
-## Training (Phase 4)
+## Keep pillar v0 (Phase 4 — July 2026 re-scope)
 
-### 🔒 POST /api/me/plan  body `{ editionId, goalTime, weeklyKm, level }` → `{ plan }`
-### 🔒 GET /api/me/plan/[editionId] → plan + sessions
-### 🔒 PATCH /api/me/sessions/[id]  body `{ done: boolean }`
-### 🔒 GET /api/me/plan/[editionId]/ics → `text/calendar`
+### 🔒 GET /api/me/collection → `{ countries: string[], majorsStars: string[],
+editions: { editionId, slug, name, city, country, date, ranAt }[] }`
+Derived from followed editions marked run.
+### 🔒 POST /api/me/editions/[editionId]/ran  body `{ timeSeconds? }` → 201; DELETE → 204
+Only past-dated editions; idempotent.
+### 🔒 POST /api/me/editions/[editionId]/share → `{ shareId }` (opt-in); DELETE revokes
+### GET /api/trips/[shareId] → public trip-page data; `404` if unknown or revoked
 
-## Community (Phase 5)
+## Community v0 (Phase 5 — July 2026 re-scope: no free-text posts in MVP)
 
-### GET /api/series/[seriesId]/posts?cursor=  (public read)
-### 🔒 POST /api/series/[seriesId]/posts  body `{ body, kind?: "general"|"stay"|"shakeout", editionId? }`
-Rate limit 5/user/hour → 429.
-### 🔒 POST /api/posts/[id]/replies  body `{ body }`
-### GET /api/editions/[editionId]/meetups · 🔒 POST (title, detail, startsAt, location)
+### GET /api/races/[slug]/community → `{ followingCount, registeredThisWeek, meetups[] }`
+### GET /api/editions/[editionId]/meetups · 🔒 POST (title, startsAt, location — structured fields only)
 ### 🔒 POST /api/meetups/[id]/rsvp · DELETE
-### 🔒 POST /api/reports  body `{ targetType: "post"|"reply", targetId, reason }`
+### 🔒 POST /api/reports  body `{ targetType: "meetup", targetId, reason }`
+
+*Deferred post-MVP (plan Phase 8): series posts + replies endpoints, training
+plan endpoints (`/api/me/plan/...`). Do not implement in phases 0–6.*
 
 ## Account & data rights (Phase 6, see SECURITY.md)
 
