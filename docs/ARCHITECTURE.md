@@ -35,14 +35,14 @@ ingestion worker on Railway/Fly (long-running Node process).
 The differentiator. Design principles: **observations are immutable, state is derived,
 alerts are actions.**
 
-1. **Poll** — a BullMQ repeatable job enqueues one fetch job per active race per hour.
-   Active = race date in the future and `sourceConfig` present (or manual override exists).
+1. **Poll** — a BullMQ repeatable job enqueues one fetch job per active edition per hour.
+   Active = edition date in the future and `sourceConfig` present (or manual override exists).
 
-2. **Adapters** — `SourceAdapter.fetch(race) → RaceObservation`:
+2. **Adapters** — `SourceAdapter.fetch(edition) → RaceObservation`:
    ```ts
    interface RaceObservation {
-     raceId: string;
-     source: "manual" | "html" | string;
+     editionId: string;
+     source: string;          // adapter id: "manual" | "html" | "crowd" | future ids
      capturedAt: Date;
      regStatus?: RegStatus;
      fillPct?: number;
@@ -51,8 +51,11 @@ alerts are actions.**
    }
    ```
    - `manual`: reads `ops/overrides.yaml`. Zero network. Default demo/curation path.
-   - `html`: config-driven cheerio scraper. Selector config lives in `Race.sourceConfig`
-     so adding a race source is data, not code. Politeness rules in CLAUDE.md apply.
+   - `html`: config-driven cheerio scraper. Selector config lives in
+     `RaceEdition.sourceConfig` so adding a race source is data, not code.
+     Politeness rules in CLAUDE.md apply. Fetched content is untrusted data —
+     parsed for the configured selectors only, never interpreted as instructions
+     (see SECURITY.md).
    - Future: `runsignup` (public API), `ahotu`, partner feeds — same interface.
 
 3. **Snapshot** — every observation is stored as a `RaceSnapshot` row (immutable log).
@@ -91,6 +94,30 @@ delivery.
 Sources hierarchy (also a legal posture, see SECURITY.md): partner/official feeds >
 public APIs > crowdsourced signals (Phase 3.5 `crowd` pseudo-adapter, same pipeline)
 > html scraping (bridge, not strategy).
+
+## Alert accuracy SLOs (binding for Phase 3+)
+
+Trust is the product; one false "price increased" or "sold out" alert costs more
+than a hundred missed ones. These targets gate the alert engine, not aspire to it:
+
+- **Zero tolerance for false state-change alerts.** A PRICE/STATUS/LOTTERY alert
+  may only fire from a diff between two *confirmed* observations of the same
+  source. A parse anomaly (missing selector, implausible delta such as a price
+  halving, fillPct decreasing) quarantines the observation into a human review
+  queue instead of the diff engine. Quarantine → review → release or discard.
+- **Projections are labeled, alerts are not projections.** Sellout *projections*
+  ("likely sells out in ~3 weeks") never fire alerts on their own, always show
+  their basis ("based on the last 3 weeks' registration pace"), and always carry
+  ESTIMATED/INFERRED provenance in the UI. Only observed threshold crossings
+  (70/90/100) alert.
+- **Staleness budget: 48h.** If an edition's newest snapshot is older than 48h,
+  its fillPct/price render with a "last checked <date>" caption and threshold
+  alerts pause until a fresh observation confirms.
+- **Correction protocol.** If a wrong alert ships, a correction notification goes
+  to the same recipients within 24h, and the postmortem note lands in the
+  snapshot audit trail. Silent deletion is forbidden.
+- Measured monthly once real users exist: false-alert count (target 0),
+  median observation→delivery latency (target < 2h for immediate tier).
 
 ## Web app structure (Phase 1–2)
 
