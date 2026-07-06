@@ -7,14 +7,19 @@
     "migrate": "prisma migrate dev",
     "studio": "prisma studio",
     "seed": "tsx seed/seed.ts",
+    "lint": "eslint src seed",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@prisma/client": "^5.20.0"
+    "@prisma/client": "^5.20.0",
+    "@stridecation/shared": "workspace:*"
   },
   "devDependencies": {
+    "@types/node": "^20.19.0",
+    "eslint": "^9.0.0",
     "prisma": "^5.20.0",
     "tsx": "^4.19.0",
-    "typescript": "^5.6.0"
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.0.0"
   }
 }

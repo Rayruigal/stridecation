@@ -52,14 +52,24 @@ jobs:
           ! git grep -nE '(sk-[A-Za-z0-9]{20,}|re_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC )?PRIVATE KEY)' \
             -- ':!.github/workflows/ci.yml' || { echo 'Secret-like pattern found'; exit 1; }
 
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm test
+      # `pnpm run <script>` (not the bare `pnpm test` shorthand, which pnpm does
+      # not resolve to the root script at a workspace root).
+      - run: pnpm run typecheck
+      - run: pnpm run lint
+      - run: pnpm run test
 
-      - name: e2e (once apps/web exists)
+      - name: e2e + a11y (once a Playwright suite exists — Phase 1)
+        env:
+          DATABASE_URL: postgresql://stridecation:stridecation@localhost:5432/stridecation
+          CI: "true"
         run: |
-          if [ -f apps/web/package.json ]; then
-            pnpm e2e
+          if [ -f apps/web/playwright.config.ts ]; then
+            pnpm --filter @stridecation/db exec prisma migrate deploy
+            pnpm db:seed
+            pnpm --filter web exec playwright install --with-deps chromium
+            # Functional + a11y only; @visual pixel baselines are darwin/local
+            # (cross-OS diffs are noise). See apps/web/e2e/visual.spec.ts.
+            pnpm --filter web exec playwright test --grep-invert @visual
           else
-            echo 'apps/web not created yet (pre-Phase 0) — skipping e2e'
+            echo 'No Playwright config yet (pre-Phase 1) — skipping e2e'
           fi
