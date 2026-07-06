@@ -38,6 +38,11 @@
     "soon": "Soon",
     "closed": "Closed"
   },
+  "map": {
+    "entry": "entry",
+    "full": "{pct}% full",
+    "open": "Open"
+  },
   "fill": {
     "registration": "REGISTRATION",
     "full": "{pct}% FULL",

@@ -31,7 +31,7 @@ export function ViewToggle() {
           onClick={() => set(v)}
           aria-pressed={view === v}
           className={
-            "min-h-[34px] rounded-lg px-3.5 py-2 text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine " +
+            "min-h-9 rounded-lg px-3.5 py-2 text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine " +
             (view === v ? "bg-paper text-asphalt shadow-sm" : "bg-transparent text-muted")
           }
         >

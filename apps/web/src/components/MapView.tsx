@@ -31,7 +31,9 @@ const STATUS_COLOR: Record<RegStatus, string> = {
   CANCELLED: "#8B8F85",
 };
 
-// MapTiler style if a key is set, else the keyless MapLibre demo tiles.
+// Cluster only once a viewport would actually crowd (plan: "cluster past 20").
+const CLUSTER_THRESHOLD = 20;
+
 function styleUrl(): string {
   const key = process.env.NEXT_PUBLIC_MAPTILER_KEY;
   return key
@@ -39,13 +41,46 @@ function styleUrl(): string {
     : "https://demotiles.maplibre.org/style.json";
 }
 
+function toFeatureCollection(races: MapRace[]): GeoJSON.FeatureCollection {
+  return {
+    type: "FeatureCollection",
+    features: races.map((r) => ({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [r.lng, r.lat] },
+      properties: { ...r },
+    })),
+  };
+}
+
+function fit(map: maplibregl.Map, races: MapRace[], animate: boolean) {
+  if (races.length === 1) {
+    map.flyTo({ center: [races[0].lng, races[0].lat], zoom: 5, duration: animate ? 600 : 0 });
+  } else if (races.length > 1) {
+    const b = new maplibregl.LngLatBounds();
+    for (const r of races) b.extend([r.lng, r.lat]);
+    map.fitBounds(b, { padding: 56, maxZoom: 6, duration: animate ? 600 : 0 });
+  }
+}
+
 export function MapView({ races }: { races: MapRace[] }) {
   const t = useTranslations("legend");
+  const tMap = useTranslations("map");
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const loadedRef = useRef(false);
+  // Whether clustering is enabled is fixed at source creation; base it on the
+  // initial set (filters only ever narrow it).
+  const clusteredRef = useRef(races.length > CLUSTER_THRESHOLD);
+  // Captured once for the init-only effect (racesRef is read only at mount; the
+  // [races] effect below drives all later updates). tMap is stable across renders.
+  const racesRef = useRef(races);
+  const tMapRef = useRef(tMap);
 
+  // Init once (empty deps). Source data + camera are updated by the effect below.
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
+    const clustered = clusteredRef.current;
+    const initialRaces = racesRef.current;
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: styleUrl(),
@@ -59,47 +94,46 @@ export function MapView({ races }: { races: MapRace[] }) {
     map.on("load", () => {
       map.addSource("races", {
         type: "geojson",
-        cluster: true,
+        cluster: clustered,
         clusterMaxZoom: 6,
         clusterRadius: 44,
-        data: {
-          type: "FeatureCollection",
-          features: races.map((r) => ({
-            type: "Feature" as const,
-            geometry: { type: "Point" as const, coordinates: [r.lng, r.lat] },
-            properties: { ...r },
-          })),
-        },
+        data: toFeatureCollection(initialRaces),
       });
 
-      // Clusters: a pine bubble.
-      map.addLayer({
-        id: "clusters",
-        type: "circle",
-        source: "races",
-        filter: ["has", "point_count"],
-        paint: {
-          "circle-color": "#1C5B48",
-          "circle-radius": ["step", ["get", "point_count"], 16, 10, 22, 25, 30],
-          "circle-stroke-width": 2,
-          "circle-stroke-color": "#fff",
-        },
-      });
-      map.addLayer({
-        id: "cluster-count",
-        type: "symbol",
-        source: "races",
-        filter: ["has", "point_count"],
-        layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 13 },
-        paint: { "text-color": "#fff" },
-      });
+      if (clustered) {
+        map.addLayer({
+          id: "clusters",
+          type: "circle",
+          source: "races",
+          filter: ["has", "point_count"],
+          paint: {
+            "circle-color": "#1C5B48",
+            "circle-radius": ["step", ["get", "point_count"], 16, 10, 22, 25, 30],
+            "circle-stroke-width": 2,
+            "circle-stroke-color": "#fff",
+          },
+        });
+        map.addLayer({
+          id: "cluster-count",
+          type: "symbol",
+          source: "races",
+          filter: ["has", "point_count"],
+          layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 13 },
+          paint: { "text-color": "#fff" },
+        });
+        map.on("click", "clusters", async (e) => {
+          const f = map.queryRenderedFeatures(e.point, { layers: ["clusters"] })[0];
+          const src = map.getSource("races") as maplibregl.GeoJSONSource;
+          const zoom = await src.getClusterExpansionZoom(f.properties?.cluster_id);
+          map.easeTo({ center: (f.geometry as GeoJSON.Point).coordinates as [number, number], zoom });
+        });
+      }
 
-      // Individual pins, colored by registration status.
       map.addLayer({
         id: "race-pin",
         type: "circle",
         source: "races",
-        filter: ["!", ["has", "point_count"]],
+        filter: clustered ? ["!", ["has", "point_count"]] : ["all"],
         paint: {
           "circle-radius": 8,
           "circle-stroke-width": 2,
@@ -119,48 +153,48 @@ export function MapView({ races }: { races: MapRace[] }) {
         },
       });
 
-      // Expand a cluster on click.
-      map.on("click", "clusters", async (e) => {
-        const f = map.queryRenderedFeatures(e.point, { layers: ["clusters"] })[0];
-        const clusterId = f.properties?.cluster_id;
-        const src = map.getSource("races") as maplibregl.GeoJSONSource;
-        const zoom = await src.getClusterExpansionZoom(clusterId);
-        map.easeTo({ center: (f.geometry as GeoJSON.Point).coordinates as [number, number], zoom });
-      });
-
-      // Popup mini-card → open detail.
+      // Popup mini-card → open detail. All labels via the catalog.
       map.on("click", "race-pin", (e) => {
         const f = e.features?.[0];
         if (!f) return;
         const p = f.properties as unknown as MapRace;
         const coords = (f.geometry as GeoJSON.Point).coordinates as [number, number];
         const price = formatMoney(p.currentPriceCents ?? null, p.currency);
+        const tm = tMapRef.current;
+        const sub = `${formatShortDate(p.date, p.timezone)} · ${price} ${tm("entry")} · ${tm("full", { pct: p.fillPct })}`;
         const html = `<div style="font-family:system-ui;min-width:160px">
             <div style="font-family:Georgia,serif;font-weight:600;font-size:15px;color:#1E2124">${p.name}</div>
-            <div style="font-size:12px;color:#5D6158;margin:2px 0 8px">${formatShortDate(p.date, p.timezone)} · ${price} entry · ${p.fillPct}% full</div>
-            <a href="/races/${p.slug}" style="display:inline-block;background:#1E2124;color:#fff;font-weight:700;font-size:12px;padding:7px 12px;border-radius:8px;text-decoration:none">Open</a>
+            <div style="font-size:12px;color:#5D6158;margin:2px 0 8px">${sub}</div>
+            <a href="/races/${p.slug}" style="display:inline-block;background:#1E2124;color:#fff;font-weight:700;font-size:12px;padding:7px 12px;border-radius:8px;text-decoration:none">${tm("open")}</a>
           </div>`;
         new maplibregl.Popup({ closeButton: true, offset: 12 }).setLngLat(coords).setHTML(html).addTo(map);
       });
-      for (const layer of ["clusters", "race-pin"]) {
+      const interactive = clustered ? ["clusters", "race-pin"] : ["race-pin"];
+      for (const layer of interactive) {
         map.on("mouseenter", layer, () => (map.getCanvas().style.cursor = "pointer"));
         map.on("mouseleave", layer, () => (map.getCanvas().style.cursor = ""));
       }
 
-      // Fit to the current (already region-filtered) races.
-      if (races.length === 1) {
-        map.flyTo({ center: [races[0].lng, races[0].lat], zoom: 5 });
-      } else if (races.length > 1) {
-        const b = new maplibregl.LngLatBounds();
-        for (const r of races) b.extend([r.lng, r.lat]);
-        map.fitBounds(b, { padding: 56, maxZoom: 6, duration: 0 });
-      }
+      loadedRef.current = true;
+      fit(map, racesRef.current, false);
+      containerRef.current?.setAttribute("data-map-ready", "true");
     });
 
     return () => {
       map.remove();
       mapRef.current = null;
+      loadedRef.current = false;
     };
+  }, []);
+
+  // Region/filter changes: update the source and fly to the new set (no re-init).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loadedRef.current) return;
+    const src = map.getSource("races") as maplibregl.GeoJSONSource | undefined;
+    if (!src) return;
+    src.setData(toFeatureCollection(races));
+    fit(map, races, true);
   }, [races]);
 
   return (
@@ -169,6 +203,7 @@ export function MapView({ races }: { races: MapRace[] }) {
         ref={containerRef}
         role="application"
         aria-label="Race map"
+        data-race-count={races.length}
         className="h-[330px] w-full overflow-hidden rounded-2xl border border-line"
       />
       <div className="mt-2 flex flex-wrap gap-3">
