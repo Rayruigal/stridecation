@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { racesQuerySchema } from "@stridecation/shared";
-import { getRaces, getAvailableMonths } from "@/lib/queries";
+import Link from "next/link";
+import { getRaces, getAvailableMonths, getAvailableRegions } from "@/lib/queries";
 import { FilterBar } from "@/components/FilterBar";
 import { RaceCard } from "@/components/RaceCard";
 import { ViewToggle } from "@/components/ViewToggle";
@@ -24,8 +25,13 @@ export default async function DiscoverPage({
   const parsed = racesQuerySchema.safeParse(flat);
   const query = parsed.success ? parsed.data : racesQuerySchema.parse({});
 
-  const [{ races }, availableMonths] = await Promise.all([getRaces(query), getAvailableMonths()]);
+  const [{ races }, availableMonths, availableRegions] = await Promise.all([
+    getRaces(query),
+    getAvailableMonths(),
+    getAvailableRegions(),
+  ]);
   const isMap = flat.view === "map";
+  const hasFilters = Boolean(flat.q || flat.region || flat.month || flat.openOnly);
 
   const mapRaces: MapRace[] = races.map((r) => ({
     slug: r.slug,
@@ -36,6 +42,7 @@ export default async function DiscoverPage({
     currentPriceCents: r.currentPriceCents,
     currency: r.currency,
     fillPct: r.fillPct,
+    fillProvenance: r.fillProvenance,
     date: r.date,
     timezone: r.timezone,
   }));
@@ -50,18 +57,18 @@ export default async function DiscoverPage({
         <ViewToggle />
       </header>
 
-      <FilterBar availableMonths={availableMonths} />
+      <FilterBar availableMonths={availableMonths} availableRegions={availableRegions} />
 
       {isMap ? (
         races.length === 0 ? (
-          <div className="px-4 pb-4 text-center text-sm leading-relaxed text-muted">{t("empty")}</div>
+          <EmptyState message={t("empty")} showClear={hasFilters} clearLabel={t("clearFilters")} />
         ) : (
           <MapView races={mapRaces} />
         )
       ) : (
         <div className="px-4 pb-4">
           {races.length === 0 ? (
-            <div className="px-3 py-6 text-center text-sm leading-relaxed text-muted">{t("empty")}</div>
+            <EmptyState message={t("empty")} showClear={hasFilters} clearLabel={t("clearFilters")} />
           ) : (
             <>
               {races.map((race) => (
@@ -71,6 +78,22 @@ export default async function DiscoverPage({
             </>
           )}
         </div>
+      )}
+    </div>
+  );
+}
+
+function EmptyState({ message, showClear, clearLabel }: { message: string; showClear: boolean; clearLabel: string }) {
+  return (
+    <div className="flex flex-col items-center gap-3 px-3 py-8 text-center">
+      <p className="text-sm leading-relaxed text-muted">{message}</p>
+      {showClear && (
+        <Link
+          href="/"
+          className="font-data min-h-9 rounded-full border border-line bg-paper px-4 py-2 text-xs font-bold uppercase tracking-wide text-pine"
+        >
+          {clearLabel}
+        </Link>
       )}
     </div>
   );

@@ -113,6 +113,19 @@ export async function getAvailableMonths(): Promise<number[]> {
   return [...months].sort((a, b) => a - b);
 }
 
+/** Distinct regions that have a resolved upcoming edition — for discovery chips,
+ *  so we don't offer a region with zero races. */
+export async function getAvailableRegions(): Promise<Region[]> {
+  const now = clock.now();
+  const series = await prisma.raceSeries.findMany({ include: seriesInclude });
+  const regions = new Set<Region>();
+  for (const s of series) {
+    if (pickEdition(s.editions, now)) regions.add(s.region as Region);
+  }
+  const order: Region[] = ["Europe", "North America", "South America", "Asia", "Africa", "Oceania"];
+  return order.filter((r) => regions.has(r));
+}
+
 /** Race detail by series slug (with the next-upcoming edition's tiers + docs). */
 export async function getRaceBySlug(slug: string): Promise<RaceDetail | null> {
   const now = clock.now();

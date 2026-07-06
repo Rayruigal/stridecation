@@ -4,8 +4,9 @@ import { useEffect, useRef } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useTranslations } from "next-intl";
-import type { RegStatus } from "@stridecation/shared";
+import type { FillProvenance, RegStatus } from "@stridecation/shared";
 import { formatMoney, formatShortDate } from "@/lib/format";
+import { LAND_FC } from "./worldLand";
 
 export interface MapRace {
   slug: string;
@@ -16,6 +17,7 @@ export interface MapRace {
   currentPriceCents: number | null;
   currency: string;
   fillPct: number;
+  fillProvenance: FillProvenance;
   date: string;
   timezone: string;
 }
@@ -31,180 +33,133 @@ const STATUS_COLOR: Record<RegStatus, string> = {
   CANCELLED: "#8B8F85",
 };
 
-// Cluster only once a viewport would actually crowd (plan: "cluster past 20").
-const CLUSTER_THRESHOLD = 20;
+const PROV_KEY: Record<FillProvenance, string> = {
+  REPORTED: "provReported",
+  ESTIMATED: "provEstimated",
+  INFERRED: "provInferred",
+  CROWDSOURCED: "provCrowdsourced",
+};
 
-function styleUrl(): string {
-  const key = process.env.NEXT_PUBLIC_MAPTILER_KEY;
-  return key
-    ? `https://api.maptiler.com/maps/streets-v2/style.json?key=${key}`
-    : "https://demotiles.maplibre.org/style.json";
-}
+// Branded flat basemap: paper land on a muted field, no tiles. No symbol/text
+// layers, so no glyph server is needed (pin labels are HTML markers).
+const BRAND_STYLE: maplibregl.StyleSpecification = {
+  version: 8,
+  // No `glyphs`/`sprite`: there are no symbol/text or icon layers (pin labels are
+  // HTML markers), so omit them — setting glyphs to undefined fails validation.
+  sources: { land: { type: "geojson", data: LAND_FC } },
+  layers: [
+    { id: "bg", type: "background", paint: { "background-color": "#DCE3DC" } },
+    { id: "land", type: "fill", source: "land", paint: { "fill-color": "#F6F3EA", "fill-outline-color": "#C9CCBD" } },
+  ],
+};
 
-function toFeatureCollection(races: MapRace[]): GeoJSON.FeatureCollection {
-  return {
-    type: "FeatureCollection",
-    features: races.map((r) => ({
-      type: "Feature",
-      geometry: { type: "Point", coordinates: [r.lng, r.lat] },
-      properties: { ...r },
-    })),
-  };
+// 3-letter destination code, prototype-style (Berlin → BER).
+function code(city: string): string {
+  return city.replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase();
 }
 
 function fit(map: maplibregl.Map, races: MapRace[], animate: boolean) {
+  const opts = { duration: animate ? 600 : 0 };
   if (races.length === 1) {
-    map.flyTo({ center: [races[0].lng, races[0].lat], zoom: 5, duration: animate ? 600 : 0 });
+    map.flyTo({ center: [races[0].lng, races[0].lat], zoom: 4, ...opts });
   } else if (races.length > 1) {
     const b = new maplibregl.LngLatBounds();
     for (const r of races) b.extend([r.lng, r.lat]);
-    map.fitBounds(b, { padding: 56, maxZoom: 6, duration: animate ? 600 : 0 });
+    map.fitBounds(b, { padding: 48, maxZoom: 5, ...opts });
   }
 }
 
 export function MapView({ races }: { races: MapRace[] }) {
   const t = useTranslations("legend");
   const tMap = useTranslations("map");
+  const tFill = useTranslations("fill");
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const markersRef = useRef<maplibregl.Marker[]>([]);
   const loadedRef = useRef(false);
-  // Whether clustering is enabled is fixed at source creation; base it on the
-  // initial set (filters only ever narrow it).
-  const clusteredRef = useRef(races.length > CLUSTER_THRESHOLD);
-  // Captured once for the init-only effect (racesRef is read only at mount; the
-  // [races] effect below drives all later updates). tMap is stable across renders.
   const racesRef = useRef(races);
-  const tMapRef = useRef(tMap);
 
-  // Init once (empty deps). Source data + camera are updated by the effect below.
+  // Render (or re-render) the labeled pin markers for the current race set.
+  // Closes over the (stable) translation fns; called only from effects.
+  function renderMarkers(map: maplibregl.Map, list: MapRace[]) {
+    for (const m of markersRef.current) m.remove();
+    markersRef.current = [];
+    const tm = tMap;
+    const tf = tFill;
+    for (const r of list) {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "sc-pin";
+      el.setAttribute("data-testid", "map-marker");
+      el.setAttribute("data-slug", r.slug);
+      el.setAttribute("aria-label", `${r.name}, ${formatMoney(r.currentPriceCents ?? null, r.currency)}`);
+      el.innerHTML = `<span class="sc-pin-dot" style="background:${STATUS_COLOR[r.regStatus] ?? "#1E9E63"}"></span><span class="sc-pin-label">${code(r.name)} · ${formatMoney(r.currentPriceCents ?? null, r.currency)}</span>`;
+
+      const prov = r.fillProvenance && r.fillProvenance !== "REPORTED" ? ` · ${tf(PROV_KEY[r.fillProvenance])}` : "";
+      const sub = `${formatShortDate(r.date, r.timezone)} · ${formatMoney(r.currentPriceCents ?? null, r.currency)} ${tm("entry")} · ${tm("full", { pct: r.fillPct })}${prov}`;
+      const html = `<div style="font-family:system-ui;min-width:160px">
+          <div style="font-family:Georgia,serif;font-weight:600;font-size:15px;color:#1E2124">${r.name}</div>
+          <div style="font-size:12px;color:#5D6158;margin:2px 0 8px">${sub}</div>
+          <a href="/races/${r.slug}" style="display:inline-block;background:#1E2124;color:#fff;font-weight:700;font-size:12px;padding:7px 12px;border-radius:8px;text-decoration:none">${tm("open")}</a>
+        </div>`;
+      const popup = new maplibregl.Popup({ closeButton: true, offset: 14 }).setHTML(html);
+      const marker = new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([r.lng, r.lat]).setPopup(popup).addTo(map);
+      markersRef.current.push(marker);
+    }
+  }
+
+  // Init once.
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
-    const clustered = clusteredRef.current;
-    const initialRaces = racesRef.current;
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: styleUrl(),
-      center: [10, 30],
+      style: BRAND_STYLE,
+      center: [10, 25],
       zoom: 1,
-      attributionControl: { compact: true },
+      attributionControl: false, // no external tiles → nothing to attribute; no zoom chrome
+      dragRotate: false,
     });
     mapRef.current = map;
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
-
     map.on("load", () => {
-      map.addSource("races", {
-        type: "geojson",
-        cluster: clustered,
-        clusterMaxZoom: 6,
-        clusterRadius: 44,
-        data: toFeatureCollection(initialRaces),
-      });
-
-      if (clustered) {
-        map.addLayer({
-          id: "clusters",
-          type: "circle",
-          source: "races",
-          filter: ["has", "point_count"],
-          paint: {
-            "circle-color": "#1C5B48",
-            "circle-radius": ["step", ["get", "point_count"], 16, 10, 22, 25, 30],
-            "circle-stroke-width": 2,
-            "circle-stroke-color": "#fff",
-          },
-        });
-        map.addLayer({
-          id: "cluster-count",
-          type: "symbol",
-          source: "races",
-          filter: ["has", "point_count"],
-          layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 13 },
-          paint: { "text-color": "#fff" },
-        });
-        map.on("click", "clusters", async (e) => {
-          const f = map.queryRenderedFeatures(e.point, { layers: ["clusters"] })[0];
-          const src = map.getSource("races") as maplibregl.GeoJSONSource;
-          const zoom = await src.getClusterExpansionZoom(f.properties?.cluster_id);
-          map.easeTo({ center: (f.geometry as GeoJSON.Point).coordinates as [number, number], zoom });
-        });
-      }
-
-      map.addLayer({
-        id: "race-pin",
-        type: "circle",
-        source: "races",
-        filter: clustered ? ["!", ["has", "point_count"]] : ["all"],
-        paint: {
-          "circle-radius": 8,
-          "circle-stroke-width": 2,
-          "circle-stroke-color": "#fff",
-          "circle-color": [
-            "match",
-            ["get", "regStatus"],
-            "OPEN", STATUS_COLOR.OPEN,
-            "FILLING_FAST", STATUS_COLOR.FILLING_FAST,
-            "LOTTERY_OPEN", STATUS_COLOR.LOTTERY_OPEN,
-            "LOTTERY_CLOSED", STATUS_COLOR.LOTTERY_CLOSED,
-            "OPENS_SOON", STATUS_COLOR.OPENS_SOON,
-            "SOLD_OUT", STATUS_COLOR.SOLD_OUT,
-            "CANCELLED", STATUS_COLOR.CANCELLED,
-            "#1E9E63",
-          ],
-        },
-      });
-
-      // Popup mini-card → open detail. All labels via the catalog.
-      map.on("click", "race-pin", (e) => {
-        const f = e.features?.[0];
-        if (!f) return;
-        const p = f.properties as unknown as MapRace;
-        const coords = (f.geometry as GeoJSON.Point).coordinates as [number, number];
-        const price = formatMoney(p.currentPriceCents ?? null, p.currency);
-        const tm = tMapRef.current;
-        const sub = `${formatShortDate(p.date, p.timezone)} · ${price} ${tm("entry")} · ${tm("full", { pct: p.fillPct })}`;
-        const html = `<div style="font-family:system-ui;min-width:160px">
-            <div style="font-family:Georgia,serif;font-weight:600;font-size:15px;color:#1E2124">${p.name}</div>
-            <div style="font-size:12px;color:#5D6158;margin:2px 0 8px">${sub}</div>
-            <a href="/races/${p.slug}" style="display:inline-block;background:#1E2124;color:#fff;font-weight:700;font-size:12px;padding:7px 12px;border-radius:8px;text-decoration:none">${tm("open")}</a>
-          </div>`;
-        new maplibregl.Popup({ closeButton: true, offset: 12 }).setLngLat(coords).setHTML(html).addTo(map);
-      });
-      const interactive = clustered ? ["clusters", "race-pin"] : ["race-pin"];
-      for (const layer of interactive) {
-        map.on("mouseenter", layer, () => (map.getCanvas().style.cursor = "pointer"));
-        map.on("mouseleave", layer, () => (map.getCanvas().style.cursor = ""));
-      }
-
       loadedRef.current = true;
+      renderMarkers(map, racesRef.current);
       fit(map, racesRef.current, false);
       containerRef.current?.setAttribute("data-map-ready", "true");
     });
-
     return () => {
+      for (const m of markersRef.current) m.remove();
+      markersRef.current = [];
       map.remove();
       mapRef.current = null;
       loadedRef.current = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- init once; racesRef/fnsRef stay current
   }, []);
 
-  // Region/filter changes: update the source and fly to the new set (no re-init).
+  // Filter/region changes: re-place markers and fly to the new set.
   useEffect(() => {
+    racesRef.current = races;
     const map = mapRef.current;
     if (!map || !loadedRef.current) return;
-    const src = map.getSource("races") as maplibregl.GeoJSONSource | undefined;
-    if (!src) return;
-    src.setData(toFeatureCollection(races));
+    renderMarkers(map, races);
     fit(map, races, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- renderMarkers reads current refs
   }, [races]);
 
   return (
     <div className="px-4 pb-4">
+      <style>{`
+        .sc-pin { display:flex; align-items:center; gap:5px; background:transparent; border:none; cursor:pointer; padding:0; }
+        .sc-pin-dot { width:13px; height:13px; border-radius:50%; border:2px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.35); flex:0 0 auto; }
+        .sc-pin-label { font-family:var(--font-barlow),system-ui,sans-serif; font-weight:800; font-size:11px; letter-spacing:.06em; color:#1E2124; text-shadow:0 0 3px #F6F3EA,0 0 3px #F6F3EA,0 0 3px #F6F3EA; white-space:nowrap; }
+      `}</style>
       <div
         ref={containerRef}
         role="application"
         aria-label="Race map"
         data-race-count={races.length}
         className="h-[330px] w-full overflow-hidden rounded-2xl border border-line"
+        style={{ background: "#DCE3DC" }}
       />
       <div className="mt-2 flex flex-wrap gap-3">
         {(

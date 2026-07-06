@@ -8,7 +8,8 @@
     "anyMonth": "Any month",
     "regionAll": "All",
     "openRegOnly": "Open reg only",
-    "empty": "No races match. Try another month or region.",
+    "empty": "No races match these filters.",
+    "clearFilters": "Clear filters",
     "tripFootnote": "*Entry + flights + 3 nights, from your home airport (LHR in this demo). Set yours in Profile.",
     "raceDay": "race day",
     "entry": "entry",
@@ -51,9 +52,16 @@
     "provInferred": "inferred",
     "provCrowdsourced": "runner-sourced"
   },
+  "notFound": {
+    "eyebrow": "OFF THE ROUTE",
+    "title": "We can't find that race",
+    "body": "The race you're looking for may have moved or isn't in our catalogue yet. Head back to Discover to find your next one.",
+    "cta": "← Back to Discover"
+  },
   "detail": {
     "back": "Back",
     "runnersGoing": "{count} runners following",
+    "runnersGoingFirst": "Be the first to go",
     "runnersGoingSub": "meetups, stays & shakeouts",
     "course": "THE COURSE",
     "elevation": "elevation",

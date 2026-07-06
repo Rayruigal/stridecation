@@ -48,20 +48,20 @@ test("map view: renders the seeded pins, popup opens with a detail link, legend 
   await page.goto("/?view=map");
   const map = page.getByRole("application", { name: "Race map" });
   await expect(map).toBeVisible();
-  // All seeded races are fed to the map (criterion: "map shows 8 pins").
   await expect(map).toHaveAttribute("data-race-count", "8");
-  // Map finished loading its source/layers.
   await expect(map).toHaveAttribute("data-map-ready", "true", { timeout: 15_000 });
-  // Legend documents the status colors.
   await expect(page.getByText("Filling fast")).toBeVisible();
 
-  // Click a pin (center-ish of the canvas) → popup with an Open link to detail.
-  const box = (await map.boundingBox())!;
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  // 8 labeled pins render (criterion: "map shows 8 pins").
+  const pins = page.getByTestId("map-marker");
+  await expect(pins).toHaveCount(8);
+
+  // Tap a geographically isolated pin (Tokyo — Europe's pins overlap at world
+  // zoom) → popup with an Open link to that race's detail.
+  await pins.filter({ hasText: "TOK" }).click();
   const openLink = page.getByRole("link", { name: "Open" });
-  if (await openLink.count()) {
-    await expect(openLink.first()).toHaveAttribute("href", /\/races\//);
-  }
+  await expect(openLink).toBeVisible();
+  await expect(openLink).toHaveAttribute("href", "/races/tokyo-marathon");
 });
 
 test("map view filters to a single region pin (fly-to proxy)", async ({ page }) => {

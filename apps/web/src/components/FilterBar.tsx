@@ -5,12 +5,20 @@ import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useTransition } from "react";
 import type { Region } from "@stridecation/shared";
 
-const REGIONS: Region[] = ["Europe", "North America", "South America", "Asia", "Africa", "Oceania"];
-const MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+// Month chip labels via Intl so they match the cards' formatting exactly
+// (en-GB renders September as "Sept", not "Sep").
+const MONTH_FMT = new Intl.DateTimeFormat("en-GB", { month: "short" });
+const monthLabel = (m: number) => MONTH_FMT.format(new Date(2001, m - 1, 1));
 
 // Client filter bar. State lives in the URL so the server component re-queries;
 // filters compose. Search, month chips, region chips, and an open-reg toggle.
-export function FilterBar({ availableMonths }: { availableMonths: number[] }) {
+export function FilterBar({
+  availableMonths,
+  availableRegions,
+}: {
+  availableMonths: number[];
+  availableRegions: Region[];
+}) {
   const t = useTranslations("discover");
   const tRegion = useTranslations("regions");
   const router = useRouter();
@@ -61,7 +69,7 @@ export function FilterBar({ availableMonths }: { availableMonths: number[] }) {
         </Chip>
         {availableMonths.map((m) => (
           <Chip key={m} active={month === String(m)} onClick={() => setParam("month", String(m))}>
-            {MONTH_ABBR[m - 1]}
+            {monthLabel(m)}
           </Chip>
         ))}
       </div>
@@ -70,7 +78,7 @@ export function FilterBar({ availableMonths }: { availableMonths: number[] }) {
         <Chip active={!region} onClick={() => setParam("region", null)}>
           {t("regionAll")}
         </Chip>
-        {REGIONS.map((r) => (
+        {availableRegions.map((r) => (
           <Chip key={r} active={region === r} onClick={() => setParam("region", r)}>
             {tRegion(r)}
           </Chip>

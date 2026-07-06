@@ -44,14 +44,17 @@ export default async function RaceDetailPage({ params }: { params: Promise<{ slu
         {race.blurb && <p className="mb-3.5 font-serif text-[16px] italic leading-relaxed text-ink2">{race.blurb}</p>}
 
         <div className="mb-3.5 flex min-h-12 items-center gap-2.5 rounded-[14px] border border-[#CBDDD2] bg-pineSoft px-3.5 py-3 text-[13px] text-ink2">
-          <span className="flex">
-            {["#2547F4", "#1C5B48", "#C07C04"].map((c, i) => (
-              <span key={c} className="inline-block h-6 w-6 rounded-full border-2 border-pineSoft" style={{ background: c, marginLeft: i ? -8 : 0 }} />
-            ))}
-          </span>
+          {race.followerCount > 0 && (
+            <span className="flex">
+              {["#2547F4", "#1C5B48", "#C07C04"].map((c, i) => (
+                <span key={c} className="inline-block h-6 w-6 rounded-full border-2 border-pineSoft" style={{ background: c, marginLeft: i ? -8 : 0 }} />
+              ))}
+            </span>
+          )}
           <span className="flex-1">
-            <b>{t("runnersGoing", { count: race.followerCount })}</b> · {t("runnersGoingSub")}
+            <b>{race.followerCount > 0 ? t("runnersGoing", { count: race.followerCount }) : t("runnersGoingFirst")}</b> · {t("runnersGoingSub")}
           </span>
+          <span aria-hidden className="font-bold text-pine">›</span>
         </div>
 
         <Panel title={t("course")}>
