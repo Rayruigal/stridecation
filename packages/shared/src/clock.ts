@@ -12,6 +12,10 @@ export interface Clock {
 
 export const systemClock: Clock = { now: () => new Date() };
 
+/** The default clock for app/domain code. Swap for a request-scoped or fake
+ *  clock in tests; never call raw `new Date()` outside this module. */
+export const clock: Clock = systemClock;
+
 /** Deterministic clock for tests: `new FixedClock("2026-07-31T12:00:00Z")`. */
 export class FixedClock implements Clock {
   constructor(private readonly fixed: Date) {}

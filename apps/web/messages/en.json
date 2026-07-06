@@ -1,0 +1,70 @@
+{
+  "discover": {
+    "eyebrow": "WHERE WILL YOU RUN NEXT?",
+    "title": "Discover",
+    "searchPlaceholder": "Search race, city, country…",
+    "viewList": "List",
+    "viewMap": "Map",
+    "anyMonth": "Any month",
+    "regionAll": "All",
+    "openRegOnly": "Open reg only",
+    "empty": "No races match. Try another month or region.",
+    "tripFootnote": "*Entry + flights + 3 nights, from your home airport (LHR in this demo). Set yours in Profile.",
+    "raceDay": "race day",
+    "entry": "entry",
+    "tripEst": "trip est.*"
+  },
+  "regions": {
+    "Europe": "Europe",
+    "North America": "North America",
+    "South America": "South America",
+    "Asia": "Asia",
+    "Africa": "Africa",
+    "Oceania": "Oceania"
+  },
+  "status": {
+    "OPEN": "OPEN",
+    "FILLING_FAST": "FILLING FAST",
+    "LOTTERY_OPEN": "LOTTERY OPEN",
+    "LOTTERY_CLOSED": "LOTTERY CLOSED",
+    "OPENS_SOON": "OPENS SOON",
+    "SOLD_OUT": "SOLD OUT",
+    "CANCELLED": "CANCELLED"
+  },
+  "legend": {
+    "open": "Open",
+    "fillingFast": "Filling fast",
+    "lottery": "Lottery",
+    "soon": "Soon",
+    "closed": "Closed"
+  },
+  "fill": {
+    "registration": "REGISTRATION",
+    "full": "{pct}% FULL",
+    "provReported": "reported",
+    "provEstimated": "estimated",
+    "provInferred": "inferred",
+    "provCrowdsourced": "runner-sourced"
+  },
+  "detail": {
+    "back": "Back",
+    "runnersGoing": "{count} runners following",
+    "runnersGoingSub": "meetups, stays & shakeouts",
+    "course": "THE COURSE",
+    "elevation": "elevation",
+    "typicalRaceDay": "typical race day",
+    "distance": "distance",
+    "priceLadder": "PRICE LADDER",
+    "until": "until {date}",
+    "makeItATrip": "MAKE IT A TRIP",
+    "tripEstimate": "Trip estimate ≈ {amount} — entry, flights & 3 nights",
+    "runnersStay": "Runners stay in {hint}",
+    "documents": "REGISTRATION DOCUMENTS",
+    "uploadDeadline": "Upload deadline: {date}. Follow this race to track them with reminders.",
+    "follow": "Follow this race",
+    "following": "Following — alerts on",
+    "followNote": "Following adds it to My Races and turns on price, capacity & deadline alerts.",
+    "notFound": "Race not found.",
+    "officialSite": "Official race site"
+  }
+}

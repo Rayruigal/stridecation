@@ -1,26 +1,47 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* Design tokens — DESIGN_SYSTEM.md. Dark mode deliberately deferred; tokens are
+   structured to allow it later, but no agent improvises one. */
+@theme {
+  --color-sand: #f3efe7;
+  --color-paper: #fffdf9;
+  --color-asphalt: #1e2124;
+  --color-ink2: #3c4043;
+  --color-muted: #5d6158;
+  --color-line: #e4ded0;
+  --color-pine: #1c5b48;
+  --color-pineSoft: #e3ede7;
+  --color-signal: #e8430f;
+  --color-signalSoft: #fceae2;
+  --color-blue: #2547f4;
+  --color-blueSoft: #e9edfe;
+  --color-green: #1e9e63;
+  --color-amber: #c07c04;
+  --color-amberSoft: #f8efda;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-serif: var(--font-fraunces), Georgia, serif;
+  --font-data: var(--font-barlow), system-ui, sans-serif;
+  --font-sans: system-ui, -apple-system, sans-serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+
+/* Athlete register — data/logistics. Never a destination name. */
+.font-data {
+  font-family: var(--font-data);
+}
+/* Travel register — destination/emotive. Never logistics data. */
+.font-serif {
+  font-family: var(--font-serif);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
 }

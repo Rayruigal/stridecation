@@ -1,0 +1,160 @@
+// Server-only DB queries for Discovery (Phase 1). Maps Prisma rows to the shared
+// RaceCard/RaceDetail composites (series + next-upcoming edition). Prisma is
+// imported only here and in other server modules — never in client components.
+import "server-only";
+import { prisma, type Prisma } from "@stridecation/db";
+import { clock, type RaceCard, type RaceDetail, type RacesQuery, type Region } from "@stridecation/shared";
+
+const OPEN_STATUSES = ["OPEN", "LOTTERY_OPEN", "FILLING_FAST"] as const;
+
+// Series + its editions; we pick the next-upcoming edition (soonest date ≥ now,
+// else the latest past one) as the composite the UI treats as one race.
+const seriesInclude = {
+  editions: {
+    orderBy: { date: "asc" } as const,
+    include: { tiers: { orderBy: { sortOrder: "asc" } as const } },
+  },
+} satisfies Prisma.RaceSeriesInclude;
+
+type SeriesWithEditions = Prisma.RaceSeriesGetPayload<{ include: typeof seriesInclude }>;
+
+function pickEdition<T extends { date: Date }>(editions: T[], now: Date): T | undefined {
+  const future = editions.filter((e) => e.date.getTime() >= now.getTime());
+  return future[0] ?? editions[editions.length - 1];
+}
+
+function toCard(s: SeriesWithEditions, now: Date): RaceCard | null {
+  const e = pickEdition(s.editions, now);
+  if (!e) return null;
+  return {
+    id: s.id,
+    editionId: e.id,
+    year: e.year,
+    timezone: e.timezone,
+    slug: s.slug,
+    name: s.name,
+    city: s.city,
+    country: s.country,
+    region: s.region as Region,
+    lat: s.lat,
+    lng: s.lng,
+    date: e.date.toISOString(),
+    regStatus: e.regStatus,
+    fillPct: e.fillPct,
+    fillProvenance: e.fillProvenance,
+    currentPriceCents: e.currentPriceCents,
+    currency: e.currency,
+    tripEstCents: e.tripEstCents,
+    tags: s.tags,
+    // Phase 3 (ingestion) populates this from the latest ChangeEvent ≤ 14 days.
+    // No change events exist pre-Phase-3, so it is null. See docs/API_SPEC.md.
+    alert: null,
+    hasScene: s.hasScene,
+  };
+}
+
+export interface GetRacesResult {
+  races: RaceCard[];
+  nextCursor: string | null;
+}
+
+/** Discovery list. Filters compose; sorted by edition date ascending. */
+export async function getRaces(q: RacesQuery): Promise<GetRacesResult> {
+  const now = clock.now();
+  // Fetch matching series (text/region filter in SQL), then resolve editions and
+  // apply edition-scoped filters (month/openOnly) in code — editions are 1:few.
+  const where: Prisma.RaceSeriesWhereInput = {};
+  if (q.region) where.region = q.region;
+  if (q.q) {
+    where.OR = [
+      { name: { contains: q.q, mode: "insensitive" } },
+      { city: { contains: q.q, mode: "insensitive" } },
+      { country: { contains: q.q, mode: "insensitive" } },
+    ];
+  }
+
+  const series = await prisma.raceSeries.findMany({ where, include: seriesInclude });
+
+  let cards = series
+    .map((s) => toCard(s, now))
+    .filter((c): c is RaceCard => c !== null)
+    .filter((c) => {
+      if (q.month) {
+        const m = new Date(c.date).getUTCMonth() + 1; // month filter is calendar-approx
+        if (m !== q.month) return false;
+      }
+      if (q.openOnly && !OPEN_STATUSES.includes(c.regStatus as (typeof OPEN_STATUSES)[number])) {
+        return false;
+      }
+      return true;
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  // Cursor pagination on the sorted list (cursor = editionId of the last item seen).
+  if (q.cursor) {
+    const idx = cards.findIndex((c) => c.editionId === q.cursor);
+    if (idx >= 0) cards = cards.slice(idx + 1);
+  }
+  const page = cards.slice(0, q.limit);
+  const nextCursor = cards.length > q.limit ? page[page.length - 1].editionId : null;
+  return { races: page, nextCursor };
+}
+
+/** Distinct calendar months (1–12) that have a resolved upcoming edition — for
+ *  the discovery month chips, so we only offer months that return results. */
+export async function getAvailableMonths(): Promise<number[]> {
+  const now = clock.now();
+  const series = await prisma.raceSeries.findMany({ include: seriesInclude });
+  const months = new Set<number>();
+  for (const s of series) {
+    const e = pickEdition(s.editions, now);
+    if (e) months.add(new Date(e.date.toISOString()).getUTCMonth() + 1);
+  }
+  return [...months].sort((a, b) => a - b);
+}
+
+/** Race detail by series slug (with the next-upcoming edition's tiers + docs). */
+export async function getRaceBySlug(slug: string): Promise<RaceDetail | null> {
+  const now = clock.now();
+  const s = await prisma.raceSeries.findUnique({
+    where: { slug },
+    include: {
+      ...seriesInclude,
+      editions: {
+        orderBy: { date: "asc" },
+        include: {
+          tiers: { orderBy: { sortOrder: "asc" } },
+          docs: { orderBy: { sortOrder: "asc" } },
+          _count: { select: { follows: true } },
+        },
+      },
+    },
+  });
+  if (!s) return null;
+  const card = toCard(s as unknown as SeriesWithEditions, now);
+  if (!card) return null;
+  const e = pickEdition(s.editions, now)!;
+
+  return {
+    ...card,
+    blurb: s.blurb,
+    weatherTypical: s.weatherTypical,
+    elevGainM: s.elevGainM,
+    elevProfile: (s.elevProfile as number[] | null) ?? null,
+    stayHint: s.stayHint,
+    website: s.website,
+    tiers: e.tiers.map((t) => ({
+      label: t.label,
+      priceCents: t.priceCents,
+      status: t.status,
+      deadline: t.deadline ? t.deadline.toISOString() : null,
+      sortOrder: t.sortOrder,
+    })),
+    docRequirements: e.docs.map((d) => ({
+      id: d.id,
+      label: d.label,
+      dueDaysBeforeRace: d.dueDaysBeforeRace,
+    })),
+    followerCount: e._count.follows,
+  };
+}
