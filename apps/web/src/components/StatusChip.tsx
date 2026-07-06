@@ -5,10 +5,10 @@ import type { RegStatus } from "@stridecation/shared";
 // signal orange only for FILLING_FAST (urgency).
 const STYLE: Record<RegStatus, { bg: string; fg: string }> = {
   OPEN: { bg: "#E4F3EC", fg: "#14764A" },
-  FILLING_FAST: { bg: "var(--color-signalSoft)", fg: "var(--color-signal)" },
+  FILLING_FAST: { bg: "var(--color-signalSoft)", fg: "var(--color-signalText)" },
   LOTTERY_OPEN: { bg: "var(--color-blueSoft)", fg: "var(--color-blue)" },
   LOTTERY_CLOSED: { bg: "#EDEBE3", fg: "var(--color-muted)" },
-  OPENS_SOON: { bg: "var(--color-amberSoft)", fg: "var(--color-amber)" },
+  OPENS_SOON: { bg: "var(--color-amberSoft)", fg: "var(--color-amberText)" },
   SOLD_OUT: { bg: "#EDEBE3", fg: "var(--color-muted)" },
   CANCELLED: { bg: "#EDEBE3", fg: "var(--color-muted)" },
 };

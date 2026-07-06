@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
-import { useCallback, useTransition } from "react";
+import { useCallback, useEffect, useRef, useTransition } from "react";
 import type { Region } from "@stridecation/shared";
 
 const REGIONS: Region[] = ["Europe", "North America", "South America", "Asia", "Africa", "Oceania"];
@@ -18,15 +18,26 @@ export function FilterBar({ availableMonths }: { availableMonths: number[] }) {
   const params = useSearchParams();
   const [, startTransition] = useTransition();
 
+  // router.replace does not update the URL synchronously, so rapid successive
+  // clicks would each read the pre-click query and overwrite one another. Keep a
+  // ref that accumulates pending params synchronously; resync when the committed
+  // URL changes. This makes filters compose (month + region + openOnly).
+  const paramsString = params.toString();
+  const pendingRef = useRef(paramsString);
+  useEffect(() => {
+    pendingRef.current = paramsString;
+  }, [paramsString]);
+
   const setParam = useCallback(
     (key: string, value: string | null) => {
-      const next = new URLSearchParams(params.toString());
+      const next = new URLSearchParams(pendingRef.current);
       if (value === null || value === "") next.delete(key);
       else next.set(key, value);
       next.delete("cursor");
+      pendingRef.current = next.toString();
       startTransition(() => router.replace(`${pathname}?${next.toString()}`, { scroll: false }));
     },
-    [params, pathname, router],
+    [pathname, router],
   );
 
   const month = params.get("month");

@@ -58,11 +58,18 @@ jobs:
       - run: pnpm run lint
       - run: pnpm run test
 
-      - name: e2e (once a Playwright suite exists — Phase 1)
+      - name: e2e + a11y (once a Playwright suite exists — Phase 1)
+        env:
+          DATABASE_URL: postgresql://stridecation:stridecation@localhost:5432/stridecation
+          CI: "true"
         run: |
           if [ -f apps/web/playwright.config.ts ]; then
-            pnpm exec playwright install --with-deps chromium
-            pnpm e2e
+            pnpm --filter @stridecation/db exec prisma migrate deploy
+            pnpm db:seed
+            pnpm --filter web exec playwright install --with-deps chromium
+            # Functional + a11y only; @visual pixel baselines are darwin/local
+            # (cross-OS diffs are noise). See apps/web/e2e/visual.spec.ts.
+            pnpm --filter web exec playwright test --grep-invert @visual
           else
             echo 'No Playwright config yet (pre-Phase 1) — skipping e2e'
           fi

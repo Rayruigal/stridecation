@@ -13,6 +13,11 @@
   --color-pineSoft: #e3ede7;
   --color-signal: #e8430f;
   --color-signalSoft: #fceae2;
+  /* AA-safe text shades of signal/amber for small labels on light tints (the
+     vivid --color-signal/-amber stay for fills, dots, and the track — non-text,
+     where 4.5:1 does not apply). Keeps the urgency hue, meets WCAG AA. */
+  --color-signalText: #a83409;
+  --color-amberText: #8a5a03;
   --color-blue: #2547f4;
   --color-blueSoft: #e9edfe;
   --color-green: #1e9e63;

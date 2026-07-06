@@ -145,7 +145,7 @@ function TierRow({
 }) {
   const sold = tier.status === "SOLD" || tier.status === "CLOSED";
   const dotColor = sold ? "var(--color-line)" : tier.status === "OPEN" ? "var(--color-green)" : "var(--color-amber)";
-  const priceClass = sold ? "text-muted line-through" : tier.status === "OPEN" ? "text-[#14764A]" : "text-amber";
+  const priceClass = sold ? "text-muted line-through" : tier.status === "OPEN" ? "text-[#14764A]" : "text-amberText";
   return (
     <div className="flex items-center gap-2.5 border-b border-dashed border-line py-2 last:border-b-0">
       <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ background: dotColor }} />
