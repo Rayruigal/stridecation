@@ -5,14 +5,22 @@ reading this file and ends by updating it. Keep it short; move history to the
 log at the bottom. Machine-read line: STATUS must be one of
 RUNNING | PHASE_GATE | BLOCKED | DONE.
 
-STATUS: PHASE_GATE
-CURRENT_PHASE: 1
-ITERATION: 2
+STATUS: RUNNING
+CURRENT_PHASE: 2
+ITERATION: 3
 
 ## Now / Next
 
-- NOW: Phase 1 (Discovery) complete — all four gate agents cleared; awaiting human sign-off
-- NEXT: Phase 2 — Accounts & the Follow model
+- NOW: Phase 2 — Accounts & the Follow model (auth foundation + follow loop)
+- NEXT: Phase 2 slice 2 — doc tracking, profile, consent, "I registered" chip
+
+## Phase 2 checklist (mirror of plan criteria — check only with evidence)
+
+- [ ] Sign in → follow Valencia → appears in My Races with countdown; unfollow removes it
+- [ ] Doc checkbox state persists across sessions; deadline shows a real date
+- [ ] Following is required for doc tracking; anonymous users hitting Follow get the sign-in flow
+- [ ] "I registered ✓" chip: tap creates a signal row, re-tap is idempotent, count shows on the detail page
+- [ ] e2e: full follow loop passes
 
 ## Phase 1 checklist (mirror of plan criteria — check only with evidence)
 
@@ -64,8 +72,8 @@ docs/IMPLEMENTATION_PLAN.md — copy them verbatim, never paraphrase.)
 
 ## Gate sign-offs (human writes these lines; the loop never does)
 
-- Phase 0: —
-- Phase 1: —
+- Phase 0: signed off via PR merge → main @ 1a8ed24 (2026-07-07)
+- Phase 1: signed off via PR merge → main @ 1a8ed24 (2026-07-07)
 - Phase 2: —
 - Phase 3: —
 - Phase 4: —
