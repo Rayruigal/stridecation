@@ -19,10 +19,12 @@ export default defineConfig({
     trace: "on-first-retry",
   },
   projects: [{ name: "chromium", use: { ...devices["Pixel 7"], viewport: { width: 390, height: 844 } } }],
+  // Production build+start, not dev: dev's on-demand route compilation is slow
+  // under parallel load and makes auth/navigation flaky. This also matches CI.
   webServer: {
-    command: "pnpm dev",
+    command: "pnpm build && pnpm start",
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
+    timeout: 240_000,
   },
 });

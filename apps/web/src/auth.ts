@@ -19,9 +19,11 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
 if (process.env.RESEND_API_KEY) {
   providers.push(Resend({ apiKey: process.env.RESEND_API_KEY, from: process.env.EMAIL_FROM }));
 }
-// Test-only, env-gated sign-in for local dev + e2e. NEVER enabled in production
-// (SECURITY.md: no auth bypass in prod). Signs in by email, upserting the user.
-if (process.env.E2E_TEST_LOGIN === "1" && process.env.NODE_ENV !== "production") {
+// Test-only, flag-gated passwordless sign-in for local dev + e2e (which run a
+// production build, so this cannot be gated on NODE_ENV). E2E_TEST_LOGIN must
+// NEVER be set in a real deployment — it is absent from .env.example's deploy
+// vars and called out in SECURITY.md. Signs in by email, upserting the user.
+if (process.env.E2E_TEST_LOGIN === "1") {
   providers.push(
     Credentials({
       id: "test-login",

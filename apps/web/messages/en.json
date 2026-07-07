@@ -59,8 +59,20 @@
     "empty": "No races yet. Follow a race in Discover and it lands here — documents, countdown, and alerts included.",
     "days": "days",
     "docsProgress": "{done}/{total} documents ready",
+    "documentsTitle": "DOCUMENTS · {done}/{total} DONE",
+    "uploadBy": "Upload everything by {date}",
+    "profileLink": "Profile & alerts",
     "nav": "My Races",
     "navSignIn": "Sign in"
+  },
+  "profile": {
+    "eyebrow": "YOUR ACCOUNT",
+    "title": "Profile",
+    "homeAirport": "Home airport",
+    "homeAirportHelp": "IATA code — powers your trip-cost estimates.",
+    "consent": "Email me price, capacity, and deadline alerts for races I follow. You can turn this off anytime.",
+    "save": "Save",
+    "cancel": "Cancel"
   },
   "signin": {
     "eyebrow": "YOUR SEASON STARTS HERE",
@@ -85,6 +97,9 @@
     "runnersGoing": "{count} runners following",
     "runnersGoingFirst": "Be the first to go",
     "runnersGoingSub": "meetups, stays & shakeouts",
+    "registeredThisWeek": "{count} registered this week",
+    "iRegistered": "I registered",
+    "registered": "Registered",
     "course": "THE COURSE",
     "elevation": "elevation",
     "typicalRaceDay": "typical race day",

@@ -1,5 +1,4 @@
 import { getTranslations } from "next-intl/server";
-import { auth } from "@/auth";
 import { racesQuerySchema } from "@stridecation/shared";
 import Link from "next/link";
 import { getRaces, getAvailableMonths, getAvailableRegions } from "@/lib/queries";
@@ -7,6 +6,7 @@ import { FilterBar } from "@/components/FilterBar";
 import { RaceCard } from "@/components/RaceCard";
 import { ViewToggle } from "@/components/ViewToggle";
 import { MapView, type MapRace } from "@/components/MapView";
+import { AccountLink } from "@/components/AccountLink";
 
 // Discover — the public destination-first race list. Server component; filters
 // come from the URL (client FilterBar writes them). 60s ISR for the base page.
@@ -18,8 +18,6 @@ export default async function DiscoverPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const t = await getTranslations("discover");
-  const tMy = await getTranslations("myRaces");
-  const session = await auth();
   const raw = await searchParams;
   // Coerce to a flat record for zod; ignore array-valued duplicates.
   const flat: Record<string, string> = {};
@@ -52,10 +50,8 @@ export default async function DiscoverPage({
 
   return (
     <div>
-      <div className="flex justify-end px-4 pt-3">
-        <Link href={session?.user ? "/my-races" : "/signin"} className="font-data text-[11px] font-bold uppercase tracking-[0.12em] text-pine">
-          {session?.user ? tMy("nav") : tMy("navSignIn")}
-        </Link>
+      <div className="flex min-h-4 justify-end px-4 pt-3">
+        <AccountLink />
       </div>
       <header className="flex items-end justify-between gap-2.5 px-4 pb-2.5 pt-1">
         <div>

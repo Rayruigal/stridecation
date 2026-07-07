@@ -19,7 +19,7 @@ export default async function SignInPage({
   const t = await getTranslations("signin");
   const googleOn = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
   const emailOn = Boolean(process.env.RESEND_API_KEY);
-  const testOn = process.env.E2E_TEST_LOGIN === "1" && process.env.NODE_ENV !== "production";
+  const testOn = process.env.E2E_TEST_LOGIN === "1";
 
   return (
     <div className="flex min-h-screen flex-col justify-center gap-5 p-8">

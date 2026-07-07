@@ -2,15 +2,19 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import type { PriceTierDTO } from "@stridecation/shared";
-import { getRaceBySlug, isFollowing } from "@/lib/queries";
+import { getRaceBySlug, isFollowing, hasSignal, getSignalSummary } from "@/lib/queries";
 import { auth } from "@/auth";
 import { FollowButton } from "@/components/FollowButton";
+import { RegisteredChip } from "@/components/RegisteredChip";
 import { Scene } from "@/components/Scene";
 import { FillTrack } from "@/components/FillTrack";
 import { ElevProfile } from "@/components/ElevProfile";
 import { formatMoney, formatFullDate } from "@/lib/format";
 
-export const revalidate = 60;
+// DECISION: dynamic (not ISR) because the page server-renders per-user state
+// (follow + registered + auth). ARCHITECTURE.md's 60s-ISR-with-client-hydration
+// for detail is a Phase 6 perf optimization; correctness first in Phase 2.
+export const dynamic = "force-dynamic";
 
 export default async function RaceDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -18,7 +22,12 @@ export default async function RaceDetailPage({ params }: { params: Promise<{ slu
   if (!race) notFound();
   const t = await getTranslations("detail");
   const session = await auth();
-  const following = session?.user?.id ? await isFollowing(session.user.id, race.editionId) : false;
+  const uid = session?.user?.id;
+  const [following, registered, summary] = await Promise.all([
+    uid ? isFollowing(uid, race.editionId) : Promise.resolve(false),
+    uid ? hasSignal(uid, race.editionId, "REGISTERED") : Promise.resolve(false),
+    getSignalSummary(race.editionId),
+  ]);
 
   const deadlineFor = (dueDaysBeforeRace: number) => {
     const d = new Date(new Date(race.date).getTime() - dueDaysBeforeRace * 86_400_000);
@@ -56,9 +65,19 @@ export default async function RaceDetailPage({ params }: { params: Promise<{ slu
             </span>
           )}
           <span className="flex-1">
-            <b>{race.followerCount > 0 ? t("runnersGoing", { count: race.followerCount }) : t("runnersGoingFirst")}</b> · {t("runnersGoingSub")}
+            <b>{race.followerCount > 0 ? t("runnersGoing", { count: race.followerCount }) : t("runnersGoingFirst")}</b>
+            {summary.registeredThisWeek > 0 ? ` · ${t("registeredThisWeek", { count: summary.registeredThisWeek })}` : ` · ${t("runnersGoingSub")}`}
           </span>
           <span aria-hidden className="font-bold text-pine">›</span>
+        </div>
+
+        <div className="mb-3.5">
+          <RegisteredChip
+            editionId={race.editionId}
+            slug={race.slug}
+            initialRegistered={registered}
+            isAuthed={Boolean(uid)}
+          />
         </div>
 
         <Panel title={t("course")}>

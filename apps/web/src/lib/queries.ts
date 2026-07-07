@@ -77,11 +77,19 @@ export async function unfollowEdition(userId: string, editionId: string): Promis
   await prisma.follow.deleteMany({ where: { userId, editionId } });
 }
 
+export interface MyRaceDoc {
+  id: string;
+  label: string;
+  dueDate: string; // ISO — race date minus dueDaysBeforeRace, in edition tz
+  done: boolean;
+}
+
 export interface MyRaceCard extends RaceCard {
   followedAt: string;
   daysToGo: number;
   docsDone: number;
   docsTotal: number;
+  docs: MyRaceDoc[];
 }
 
 /** The signed-in user's followed races (soonest first) with countdown + doc progress. */
@@ -94,7 +102,10 @@ export async function getMyRaces(userId: string): Promise<MyRaceCard[]> {
         include: {
           series: true,
           tiers: { orderBy: { sortOrder: "asc" } },
-          docs: { include: { statuses: { where: { userId, done: true }, select: { id: true } } } },
+          docs: {
+            orderBy: { sortOrder: "asc" },
+            include: { statuses: { where: { userId }, select: { done: true } } },
+          },
         },
       },
     },
@@ -105,15 +116,81 @@ export async function getMyRaces(userId: string): Promise<MyRaceCard[]> {
     const s = e.series;
     const card = toCard({ ...s, editions: [{ ...e, tiers: e.tiers }] } as unknown as SeriesWithEditions, now)!;
     const daysToGo = Math.max(0, Math.ceil((e.date.getTime() - now.getTime()) / 86_400_000));
+    const docs: MyRaceDoc[] = e.docs.map((d) => ({
+      id: d.id,
+      label: d.label,
+      dueDate: new Date(e.date.getTime() - d.dueDaysBeforeRace * 86_400_000).toISOString(),
+      done: d.statuses[0]?.done ?? false,
+    }));
     return {
       ...card,
       followedAt: f.createdAt.toISOString(),
       daysToGo,
-      docsDone: e.docs.filter((d) => d.statuses.length > 0).length,
-      docsTotal: e.docs.length,
+      docsDone: docs.filter((d) => d.done).length,
+      docsTotal: docs.length,
+      docs,
     };
   });
   return cards.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// ---- documents, profile, signals (Phase 2) ----
+
+/** Toggle a document requirement's done state for the user. Requirement must exist. */
+export async function setDocStatus(userId: string, requirementId: string, done: boolean): Promise<boolean> {
+  const req = await prisma.documentRequirement.findUnique({ where: { id: requirementId }, select: { id: true } });
+  if (!req) return false;
+  await prisma.userDocumentStatus.upsert({
+    where: { userId_requirementId: { userId, requirementId } },
+    create: { userId, requirementId, done, doneAt: done ? clock.now() : null },
+    update: { done, doneAt: done ? clock.now() : null },
+  });
+  return true;
+}
+
+export async function getProfile(userId: string) {
+  return prisma.user.findUnique({
+    where: { id: userId },
+    select: { name: true, email: true, homeAirport: true, locale: true, consentEmailAlerts: true },
+  });
+}
+
+export async function updateProfile(
+  userId: string,
+  data: { name?: string; homeAirport?: string; locale?: string; consentEmailAlerts?: boolean },
+): Promise<void> {
+  await prisma.user.update({ where: { id: userId }, data });
+}
+
+/** Idempotent registration signal (Phase 2: REGISTERED only). Returns newly-created. */
+export async function addSignal(
+  userId: string,
+  editionId: string,
+  kind: "REGISTERED" | "PRICE_PAID" | "SOLD_OUT_SEEN",
+  priceCents?: number,
+): Promise<boolean> {
+  const existing = await prisma.registrationSignal.findUnique({
+    where: { editionId_userId_kind: { editionId, userId, kind } },
+  });
+  if (existing) return false;
+  await prisma.registrationSignal.create({ data: { userId, editionId, kind, priceCents } });
+  return true;
+}
+
+export async function hasSignal(userId: string, editionId: string, kind: "REGISTERED"): Promise<boolean> {
+  const s = await prisma.registrationSignal.findUnique({
+    where: { editionId_userId_kind: { editionId, userId, kind } },
+  });
+  return s !== null;
+}
+
+/** Social-proof summary for a race edition. */
+export async function getSignalSummary(editionId: string): Promise<{ registeredThisWeek: number }> {
+  const weekAgo = new Date(clock.now().getTime() - 7 * 86_400_000);
+  const registeredThisWeek = await prisma.registrationSignal.count({
+    where: { editionId, kind: "REGISTERED", createdAt: { gte: weekAgo } },
+  });
+  return { registeredThisWeek };
 }
 
 /** Discovery list. Filters compose; sorted by edition date ascending. */

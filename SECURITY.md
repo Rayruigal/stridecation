@@ -63,6 +63,11 @@ and any AI agent working on it:
 
 - Auth: Auth.js defaults; session cookies httpOnly/secure/SameSite=Lax; no JWT in
   localStorage.
+- **`E2E_TEST_LOGIN` is a test-only backdoor.** When set to `1` it enables a
+  passwordless credentials provider that signs in by email — for local dev and
+  the e2e suite (which runs a production build, so this is flag-gated, not
+  NODE_ENV-gated). It MUST NEVER be set in a real deployment. It is absent from
+  `.env.example`'s deploy variables; deploy checks must assert it is unset.
 - All mutating endpoints: zod validation, auth checks, and an `Idempotency-Key`
   header honored on POST (dedupe within 24h) — mobile double-taps must not create
   duplicates.
