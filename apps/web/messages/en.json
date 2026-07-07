@@ -52,6 +52,28 @@
     "provInferred": "inferred",
     "provCrowdsourced": "runner-sourced"
   },
+  "myRaces": {
+    "eyebrow": "YOUR SEASON",
+    "title": "My Races",
+    "signOut": "Sign out",
+    "empty": "No races yet. Follow a race in Discover and it lands here — documents, countdown, and alerts included.",
+    "days": "days",
+    "docsProgress": "{done}/{total} documents ready",
+    "nav": "My Races",
+    "navSignIn": "Sign in"
+  },
+  "signin": {
+    "eyebrow": "YOUR SEASON STARTS HERE",
+    "title": "Sign in to Milemoir",
+    "subtitle": "Follow races to save them and get price, capacity, and deadline alerts.",
+    "google": "Continue with Google",
+    "emailPlaceholder": "you@example.com",
+    "emailCta": "Email me a sign-in link",
+    "testOnly": "Local test sign-in",
+    "testCta": "Sign in",
+    "noProviders": "No sign-in method is configured yet.",
+    "back": "← Back to Discover"
+  },
   "notFound": {
     "eyebrow": "OFF THE ROUTE",
     "title": "We can't find that race",
@@ -77,6 +99,8 @@
     "follow": "Follow this race",
     "following": "Following — alerts on",
     "followNote": "Following adds it to My Races and turns on price, capacity & deadline alerts.",
+    "toastTitle": "You're going to {city}.",
+    "toastSub": "Alerts on · added to My Races",
     "notFound": "Race not found.",
     "officialSite": "Official race site"
   }

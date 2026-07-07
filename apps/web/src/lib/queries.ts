@@ -58,6 +58,64 @@ export interface GetRacesResult {
   nextCursor: string | null;
 }
 
+// ---- follow model (Phase 2) ----
+
+export async function isFollowing(userId: string, editionId: string): Promise<boolean> {
+  const f = await prisma.follow.findUnique({ where: { userId_editionId: { userId, editionId } } });
+  return f !== null;
+}
+
+/** Idempotent follow. Returns true if newly created, false if already following. */
+export async function followEdition(userId: string, editionId: string): Promise<boolean> {
+  const existing = await prisma.follow.findUnique({ where: { userId_editionId: { userId, editionId } } });
+  if (existing) return false;
+  await prisma.follow.create({ data: { userId, editionId, alertsOn: true } });
+  return true;
+}
+
+export async function unfollowEdition(userId: string, editionId: string): Promise<void> {
+  await prisma.follow.deleteMany({ where: { userId, editionId } });
+}
+
+export interface MyRaceCard extends RaceCard {
+  followedAt: string;
+  daysToGo: number;
+  docsDone: number;
+  docsTotal: number;
+}
+
+/** The signed-in user's followed races (soonest first) with countdown + doc progress. */
+export async function getMyRaces(userId: string): Promise<MyRaceCard[]> {
+  const now = clock.now();
+  const follows = await prisma.follow.findMany({
+    where: { userId },
+    include: {
+      edition: {
+        include: {
+          series: true,
+          tiers: { orderBy: { sortOrder: "asc" } },
+          docs: { include: { statuses: { where: { userId, done: true }, select: { id: true } } } },
+        },
+      },
+    },
+  });
+
+  const cards = follows.map((f) => {
+    const e = f.edition;
+    const s = e.series;
+    const card = toCard({ ...s, editions: [{ ...e, tiers: e.tiers }] } as unknown as SeriesWithEditions, now)!;
+    const daysToGo = Math.max(0, Math.ceil((e.date.getTime() - now.getTime()) / 86_400_000));
+    return {
+      ...card,
+      followedAt: f.createdAt.toISOString(),
+      daysToGo,
+      docsDone: e.docs.filter((d) => d.statuses.length > 0).length,
+      docsTotal: e.docs.length,
+    };
+  });
+  return cards.sort((a, b) => a.date.localeCompare(b.date));
+}
+
 /** Discovery list. Filters compose; sorted by edition date ascending. */
 export async function getRaces(q: RacesQuery): Promise<GetRacesResult> {
   const now = clock.now();

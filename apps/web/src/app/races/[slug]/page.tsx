@@ -2,7 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import type { PriceTierDTO } from "@stridecation/shared";
-import { getRaceBySlug } from "@/lib/queries";
+import { getRaceBySlug, isFollowing } from "@/lib/queries";
+import { auth } from "@/auth";
+import { FollowButton } from "@/components/FollowButton";
 import { Scene } from "@/components/Scene";
 import { FillTrack } from "@/components/FillTrack";
 import { ElevProfile } from "@/components/ElevProfile";
@@ -15,6 +17,8 @@ export default async function RaceDetailPage({ params }: { params: Promise<{ slu
   const race = await getRaceBySlug(slug);
   if (!race) notFound();
   const t = await getTranslations("detail");
+  const session = await auth();
+  const following = session?.user?.id ? await isFollowing(session.user.id, race.editionId) : false;
 
   const deadlineFor = (dueDaysBeforeRace: number) => {
     const d = new Date(new Date(race.date).getTime() - dueDaysBeforeRace * 86_400_000);
@@ -96,12 +100,13 @@ export default async function RaceDetailPage({ params }: { params: Promise<{ slu
           )}
         </Panel>
 
-        <Link
-          href="/signin"
-          className="font-data mt-1 block min-h-12 rounded-[14px] bg-pine py-4 text-center text-[15px] font-extrabold uppercase tracking-[0.06em] text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine"
-        >
-          {t("follow")}
-        </Link>
+        <FollowButton
+          editionId={race.editionId}
+          slug={race.slug}
+          city={race.city}
+          initialFollowing={following}
+          isAuthed={Boolean(session?.user?.id)}
+        />
         <p className="px-1 pt-2 text-center text-[10.5px] text-muted">{t("followNote")}</p>
       </div>
     </div>

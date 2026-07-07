@@ -1,0 +1,68 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+import { auth, signOut } from "@/auth";
+import { getMyRaces } from "@/lib/queries";
+import { Scene } from "@/components/Scene";
+import { formatFullDate } from "@/lib/format";
+
+// My Races (Phase 2). Auth-guarded. Followed editions as scene cards with day
+// countdowns; doc progress summary (full checklist lands in slice 2).
+export const dynamic = "force-dynamic";
+
+export default async function MyRacesPage() {
+  const session = await auth();
+  if (!session?.user?.id) redirect("/signin?callbackUrl=/my-races");
+  const t = await getTranslations("myRaces");
+  const races = await getMyRaces(session.user.id);
+
+  return (
+    <div>
+      <header className="flex items-end justify-between px-4 pb-2.5 pt-5">
+        <div>
+          <div className="font-data text-[11px] font-bold tracking-[0.18em] text-pine">{t("eyebrow")}</div>
+          <h1 className="font-serif text-[34px] font-semibold leading-none text-asphalt">{t("title")}</h1>
+        </div>
+        <form
+          action={async () => {
+            "use server";
+            await signOut({ redirectTo: "/" });
+          }}
+        >
+          <button type="submit" className="font-data min-h-9 text-xs font-bold uppercase tracking-wide text-muted">
+            {t("signOut")}
+          </button>
+        </form>
+      </header>
+
+      {races.length === 0 ? (
+        <p className="px-6 py-16 text-center text-sm leading-relaxed text-muted">{t("empty")}</p>
+      ) : (
+        <div className="px-4 pb-4">
+          {races.map((r) => (
+            <Link key={r.editionId} href={`/races/${r.slug}`} className="mb-3 block overflow-hidden rounded-[18px] border border-line bg-paper transition-colors hover:border-pine">
+              <Scene slug={r.slug} height={100}>
+                <div className="absolute inset-0 flex items-end justify-between p-3.5" style={{ background: "linear-gradient(to top, rgba(20,22,24,.5), rgba(20,22,24,0) 60%)" }}>
+                  <div>
+                    <div className="font-serif text-[22px] font-semibold text-white [text-shadow:0_1px_8px_rgba(20,22,24,.45)]">{r.name}</div>
+                    <div className="text-xs text-white/90 [text-shadow:0_1px_6px_rgba(20,22,24,.5)]">{formatFullDate(r.date, r.timezone)}</div>
+                  </div>
+                  <div className="text-center text-white [text-shadow:0_1px_8px_rgba(20,22,24,.5)]">
+                    <div className="font-data text-[28px] font-extrabold leading-none">{r.daysToGo}</div>
+                    <div className="text-[10px] uppercase tracking-[0.15em] opacity-90">{t("days")}</div>
+                  </div>
+                </div>
+              </Scene>
+              <div className="flex items-center justify-between px-3.5 py-2.5">
+                <span className="font-data text-[12px] font-bold uppercase tracking-wide text-muted">
+                  {t("docsProgress", { done: r.docsDone, total: r.docsTotal })}
+                </span>
+                <span aria-hidden className="font-bold text-pine">›</span>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

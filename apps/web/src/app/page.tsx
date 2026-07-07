@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import { auth } from "@/auth";
 import { racesQuerySchema } from "@stridecation/shared";
 import Link from "next/link";
 import { getRaces, getAvailableMonths, getAvailableRegions } from "@/lib/queries";
@@ -17,6 +18,8 @@ export default async function DiscoverPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const t = await getTranslations("discover");
+  const tMy = await getTranslations("myRaces");
+  const session = await auth();
   const raw = await searchParams;
   // Coerce to a flat record for zod; ignore array-valued duplicates.
   const flat: Record<string, string> = {};
@@ -49,7 +52,12 @@ export default async function DiscoverPage({
 
   return (
     <div>
-      <header className="flex items-end justify-between gap-2.5 px-4 pb-2.5 pt-5">
+      <div className="flex justify-end px-4 pt-3">
+        <Link href={session?.user ? "/my-races" : "/signin"} className="font-data text-[11px] font-bold uppercase tracking-[0.12em] text-pine">
+          {session?.user ? tMy("nav") : tMy("navSignIn")}
+        </Link>
+      </div>
+      <header className="flex items-end justify-between gap-2.5 px-4 pb-2.5 pt-1">
         <div>
           <div className="font-data text-[11px] font-bold tracking-[0.18em] text-pine">{t("eyebrow")}</div>
           <h1 className="font-serif text-[34px] font-semibold leading-none text-asphalt">{t("title")}</h1>

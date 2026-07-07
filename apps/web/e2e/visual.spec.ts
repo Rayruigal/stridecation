@@ -33,3 +33,10 @@ test("race detail — mountain (Zermatt)", { tag: "@visual" }, async ({ page }) 
   await page.waitForLoadState("networkidle");
   await expect(page).toHaveScreenshot("detail-zermatt.png", { fullPage: true });
 });
+
+test("sign-in page", { tag: "@visual" }, async ({ page }) => {
+  await page.goto("/signin");
+  await expect(page.getByRole("heading", { name: /Sign in/ })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await expect(page).toHaveScreenshot("signin.png", { fullPage: true });
+});
