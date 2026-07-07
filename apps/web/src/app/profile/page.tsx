@@ -9,11 +9,13 @@ import { getProfile, updateProfile } from "@/lib/queries";
 // GDPR alert-email consent (SECURITY.md — separate from transactional auth email).
 export const dynamic = "force-dynamic";
 
-export default async function ProfilePage() {
+export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
   const session = await auth();
   if (!session?.user?.id) redirect("/signin?callbackUrl=/profile");
   const t = await getTranslations("profile");
+  const tMy = await getTranslations("myRaces");
   const profile = await getProfile(session.user.id);
+  const saved = (await searchParams).saved === "1";
 
   async function save(formData: FormData) {
     "use server";
@@ -24,13 +26,21 @@ export default async function ProfilePage() {
       consentEmailAlerts: formData.get("consentEmailAlerts") === "on",
     });
     if (parsed.success) await updateProfile(s.user.id, parsed.data);
-    redirect("/my-races");
+    redirect("/profile?saved=1");
   }
 
   return (
     <div className="p-6">
+      <Link href="/" className="font-data mb-2 flex min-h-9 items-center text-[11px] font-bold uppercase tracking-[0.12em] text-pine">
+        ← {tMy("discover")}
+      </Link>
       <div className="font-data text-[11px] font-bold tracking-[0.18em] text-pine">{t("eyebrow")}</div>
       <h1 className="mb-4 font-serif text-3xl font-semibold text-asphalt">{t("title")}</h1>
+      {saved && (
+        <div className="mb-4 rounded-lg border border-[#CBDDD2] bg-pineSoft px-3 py-2 text-sm font-semibold text-pine">
+          ✓ {tMy("saved")}
+        </div>
+      )}
 
       <form action={save} className="flex flex-col gap-5">
         <label className="flex flex-col gap-1.5">

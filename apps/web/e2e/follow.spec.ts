@@ -54,13 +54,15 @@ test("doc checklist persists across sessions with real deadlines", async ({ page
   await post;
 
   await page.goto("/my-races");
+  // A real deadline date is shown before completion (not a relative string).
+  await expect(page.getByText(/Upload everything by \d/)).toBeVisible();
   const doc = page.getByRole("button", { name: /Passport/ }).first();
   const patch = page.waitForResponse((r) => r.url().includes("/api/me/docs/") && r.request().method() === "PATCH");
   await doc.click();
   await patch;
   await expect(doc).toHaveAttribute("aria-pressed", "true");
-  // A real deadline date is shown (not a relative string).
-  await expect(page.getByText(/Upload everything by/)).toBeVisible();
+  // Valencia has one doc → completing it resolves the urgency line to a done state.
+  await expect(page.getByText(/All documents ready/)).toBeVisible();
 
   // Cross-session: sign out, sign back in (same user), the check persists (DB).
   await page.getByRole("button", { name: "Sign out" }).click();
@@ -130,7 +132,8 @@ test("profile: save home airport + alert consent", async ({ page }) => {
   await page.getByRole("textbox").first().fill("LHR");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page).toHaveURL(/\/my-races/);
+  await expect(page).toHaveURL(/\/profile\?saved=1/);
+  await expect(page.getByText(/Saved/)).toBeVisible();
   // Consent + airport persisted via the API.
   const res = await page.request.get("/api/me/profile");
   const { profile } = await res.json();

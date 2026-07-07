@@ -87,7 +87,7 @@ export default async function SignInPage({
             className="min-h-11 rounded-lg border border-line bg-paper px-3 text-sm outline-none focus:border-pine"
           />
           <ConsentField label={t("consent")} />
-          <button type="submit" className="font-data min-h-11 rounded-lg bg-asphalt text-sm font-bold uppercase tracking-wide text-white">
+          <button type="submit" className="font-data min-h-11 rounded-lg bg-pine text-sm font-bold uppercase tracking-wide text-white">
             {t("testCta")}
           </button>
         </form>

@@ -7,7 +7,7 @@ import { formatFullDate } from "@/lib/format";
 
 // Per-race document checklist (My Races). Optimistic toggle → PATCH; persists
 // across sessions. Deadlines are real dates (race date − dueDaysBeforeRace).
-export function DocChecklist({ docs, timezone }: { docs: MyRaceDoc[]; timezone: string }) {
+export function DocChecklist({ docs, timezone, code }: { docs: MyRaceDoc[]; timezone: string; code: string }) {
   const t = useTranslations("myRaces");
   const [done, setDone] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(docs.map((d) => [d.id, d.done])),
@@ -31,11 +31,12 @@ export function DocChecklist({ docs, timezone }: { docs: MyRaceDoc[]; timezone: 
   if (docs.length === 0) return null;
   const earliest = docs.reduce((min, d) => (d.dueDate < min ? d.dueDate : min), docs[0].dueDate);
   const doneCount = Object.values(done).filter(Boolean).length;
+  const allDone = doneCount === docs.length;
 
   return (
     <div className="border-t border-line px-3.5 py-3">
       <div className="font-data mb-1.5 text-[12px] font-extrabold tracking-[0.12em] text-asphalt">
-        {t("documentsTitle", { done: doneCount, total: docs.length })}
+        {t("documentsTitle", { code, done: doneCount, total: docs.length })}
       </div>
       {docs.map((d) => (
         <button
@@ -54,9 +55,13 @@ export function DocChecklist({ docs, timezone }: { docs: MyRaceDoc[]; timezone: 
           <span className="font-data text-[12px] font-bold text-muted">{formatFullDate(d.dueDate, timezone)}</span>
         </button>
       ))}
-      <div className="font-data mt-1.5 text-[11px] font-bold text-signalText">
-        ⏱ {t("uploadBy", { date: formatFullDate(earliest, timezone) })}
-      </div>
+      {allDone ? (
+        <div className="font-data mt-1.5 text-[11px] font-bold text-[#14764A]">✓ {t("docsAllReady")}</div>
+      ) : (
+        <div className="font-data mt-1.5 text-[11px] font-bold text-signalText">
+          ⏱ {t("uploadBy", { date: formatFullDate(earliest, timezone) })}
+        </div>
+      )}
     </div>
   );
 }

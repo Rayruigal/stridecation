@@ -19,7 +19,12 @@ export default async function MyRacesPage() {
 
   return (
     <div>
-      <header className="flex items-end justify-between px-4 pb-2.5 pt-5">
+      <div className="px-4 pt-3">
+        <Link href="/" className="font-data flex min-h-9 items-center text-[11px] font-bold uppercase tracking-[0.12em] text-pine">
+          ← {t("discover")}
+        </Link>
+      </div>
+      <header className="flex items-end justify-between px-4 pb-2.5 pt-1">
         <div>
           <div className="font-data text-[11px] font-bold tracking-[0.18em] text-pine">{t("eyebrow")}</div>
           <h1 className="font-serif text-[34px] font-semibold leading-none text-asphalt">{t("title")}</h1>
@@ -42,7 +47,12 @@ export default async function MyRacesPage() {
       </header>
 
       {races.length === 0 ? (
-        <p className="px-6 py-16 text-center text-sm leading-relaxed text-muted">{t("empty")}</p>
+        <div className="flex flex-col items-center gap-4 px-6 py-16 text-center">
+          <p className="text-sm leading-relaxed text-muted">{t("empty")}</p>
+          <Link href="/" className="font-data min-h-11 rounded-full bg-pine px-6 py-3 text-sm font-bold uppercase tracking-wide text-white">
+            {t("emptyCta")}
+          </Link>
+        </div>
       ) : (
         <div className="px-4 pb-4">
           {races.map((r) => (
@@ -62,7 +72,7 @@ export default async function MyRacesPage() {
                 </Scene>
               </Link>
               {r.docsTotal > 0 ? (
-                <DocChecklist docs={r.docs} timezone={r.timezone} />
+                <DocChecklist docs={r.docs} timezone={r.timezone} code={r.city.replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase()} />
               ) : (
                 <div className="px-3.5 py-2.5 font-data text-[12px] font-bold uppercase tracking-wide text-muted">
                   {t("docsProgress", { done: r.docsDone, total: r.docsTotal })}

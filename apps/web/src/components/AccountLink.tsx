@@ -22,10 +22,13 @@ export function AccountLink() {
     };
   }, []);
 
-  // Render nothing until known to avoid a flash of the wrong label.
-  if (authed === null) return <span className="min-h-4" />;
+  // Render a spacer until known to avoid a flash of the wrong label.
+  if (authed === null) return <span className="min-h-11" />;
   return (
-    <Link href={authed ? "/my-races" : "/signin"} className="font-data text-[11px] font-bold uppercase tracking-[0.12em] text-pine">
+    <Link
+      href={authed ? "/my-races" : "/signin"}
+      className="font-data flex min-h-11 items-center px-1 text-[11px] font-bold uppercase tracking-[0.12em] text-pine"
+    >
       {authed ? t("nav") : t("navSignIn")}
     </Link>
   );

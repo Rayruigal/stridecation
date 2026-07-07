@@ -59,8 +59,12 @@
     "empty": "No races yet. Follow a race in Discover and it lands here — documents, countdown, and alerts included.",
     "days": "days",
     "docsProgress": "{done}/{total} documents ready",
-    "documentsTitle": "DOCUMENTS · {done}/{total} DONE",
+    "documentsTitle": "{code} · DOCUMENTS · {done}/{total} DONE",
     "uploadBy": "Upload everything by {date}",
+    "docsAllReady": "All documents ready",
+    "discover": "Discover",
+    "emptyCta": "Find a race",
+    "saved": "Saved",
     "profileLink": "Profile & alerts",
     "nav": "My Races",
     "navSignIn": "Sign in"
