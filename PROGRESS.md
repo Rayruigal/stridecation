@@ -5,22 +5,40 @@ reading this file and ends by updating it. Keep it short; move history to the
 log at the bottom. Machine-read line: STATUS must be one of
 RUNNING | PHASE_GATE | BLOCKED | DONE.
 
-STATUS: RUNNING
+STATUS: PHASE_GATE
 CURRENT_PHASE: 2
-ITERATION: 3
+ITERATION: 4
 
 ## Now / Next
 
-- NOW: Phase 2 — Accounts & the Follow model (auth foundation + follow loop)
-- NEXT: Phase 2 slice 2 — doc tracking, profile, consent, "I registered" chip
+- NOW: Phase 2 (Accounts & Follow) complete — all four gate agents cleared; awaiting human sign-off
+- NEXT: Phase 3 — Live intel: ingestion, diffing, alerts
 
 ## Phase 2 checklist (mirror of plan criteria — check only with evidence)
 
-- [ ] Sign in → follow Valencia → appears in My Races with countdown; unfollow removes it
-- [ ] Doc checkbox state persists across sessions; deadline shows a real date
-- [ ] Following is required for doc tracking; anonymous users hitting Follow get the sign-in flow
-- [ ] "I registered ✓" chip: tap creates a signal row, re-tap is idempotent, count shows on the detail page
-- [ ] e2e: full follow loop passes
+- [x] Sign in → follow Valencia → appears in My Races with countdown; unfollow removes it
+      — e2e follow.spec "follow loop"; My Races shows "152 DAYS"
+- [x] Doc checkbox state persists across sessions; deadline shows a real date
+      — e2e asserts persistence across sign-out/in + "Upload everything by <date>"
+- [x] Following is required for doc tracking; anonymous users hitting Follow get the sign-in flow
+      — enforced at API (setDocStatus → 403 not_following, e2e); anon Follow → /signin (e2e)
+- [x] "I registered ✓" chip: tap creates a signal, re-tap idempotent, count on detail
+      — chip e2e + API idempotency e2e (201 then 200); "N registered this week" shown
+- [x] e2e: full follow loop passes — 25 functional/a11y/API/follow tests green, stable ×2 runs
+
+### Phase 2 gate agent reports
+- test-runner: GREEN after fixes (typecheck/lint/10 unit/25 e2e/4 visual, no flakiness ×2).
+  Caught the non-deterministic same-date sort bug (Amsterdam/Cape Town) → fixed.
+- reviewer: REQUEST CHANGES → all addressed. Blocker (consent at signup) fixed;
+  API_SPEC endpoints added (GET /api/me/races, PATCH …/alerts); doc-follow guard
+  at API; summary shape; tap targets.
+- ux-tester: J0/J1/J2/J3 PASS, no SEV-1. SEV-2 (no Discover link from My Races/
+  Profile) fixed; SEV-3s fixed (tap target, done-state, Save confirmation).
+- design-critic: PASS (no blocking). Advisories fixed (pine sign-in CTA, doc
+  race-code). Two design-system decisions deferred to human (see Blockers).
+
+(When a phase completes, append the next phase's criteria here from
+docs/IMPLEMENTATION_PLAN.md — copy them verbatim, never paraphrase.)
 
 ## Phase 1 checklist (mirror of plan criteria — check only with evidence)
 
@@ -57,10 +75,23 @@ docs/IMPLEMENTATION_PLAN.md — copy them verbatim, never paraphrase.)
 
 ## Blockers / questions for the human
 
-- Phase 1 sign-off needed: two branch PRs stack — phase-0 (open) and phase-1
-  (on top). Please review/merge phase-0 first, then phase-1. Sign-off lines below.
-- Phase 1 waiver requested: Lighthouse perf≥85 is not automated (a11y≥95 is
-  covered by axe, stricter). Accept the waiver, or ask for a prod-build LHCI job.
+- **Phase 2 sign-off needed** (branch phase-2, stacked on main). All four gate
+  agents cleared. Waivers/decisions to accept at sign-off:
+  - Design-system decision A: may the "Upload everything by {date}" line be
+    permanent signal-orange (matches prototype), or only inside a ≤3-day window
+    (protects orange's scarcity per DESIGN_SYSTEM)? Currently permanent-orange
+    until all docs done (then green).
+  - Design-system decision B: may auth/utility primary CTAs be neutral-dark, or
+    is pine mandatory for every primary CTA? Made sign-in pine for now.
+  - Waiver: Idempotency-Key header mechanism deferred to Phase 6 (POSTs are
+    outcome-idempotent now via unique constraints).
+  - Waiver: detail page is force-dynamic (per-user) vs ARCHITECTURE's ISR —
+    documented DECISION; ISR+client-hydration is a Phase 6 perf task.
+  - Waiver: E2E_TEST_LOGIN deploy-unset assertion is a Phase 6 deploy task.
+  - Advisory (not changed): My Races card-height hierarchy; per-doc dates that
+    duplicate the summary when all deadlines match.
+- Phase 1 waiver (still open): Lighthouse perf≥85 not automated (a11y≥95 covered
+  by axe, stricter). Accept, or ask for a prod-build LHCI job.
 - July 2026 re-scope (review-driven): Phase 4 is now keep-pillar v0 (collection
   map + share page; training → link-out), Phase 5 is community v0 (social
   proof + structured meetups, no free-text UGC). **USER_JOURNEYS.md J5/J6 are
@@ -90,6 +121,11 @@ vitest→^3.2.6 + vite override for audit). Also: clock ESLint ban extended repo
 (db+ingestion). typecheck/lint/test/audit(high)/dev all green.
 
 <!-- e.g.: 2026-07-06 #12 phase-1 — implemented GET /api/races filters; unit tests 14/14; commit a1b2c3 -->
+2026-07-07 #4 phase-2 — Accounts & Follow: Auth.js v5 (test-login gated),
+follow model + toast, My Races + countdowns + doc checklist, profile + GDPR
+consent, "I registered" chip + signals. Gate: test-runner GREEN, reviewer
+APPROVE (after fixes), ux-tester PASS (no SEV-1), design-critic PASS. 25 e2e +
+10 unit + 4 visual green ×2. Commits 384fe88, d35530a, cbe577e, 16db36d.
 2026-07-07 #2 phase-1 — Discovery: races API + list/map/detail, next-intl,
 Playwright e2e/a11y/visual. Gate: test-runner GREEN, reviewer APPROVE (after
 fixes), ux-tester PASS (no SEV-1), design-critic PASS (after map rebuild).
