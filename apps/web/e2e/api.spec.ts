@@ -64,3 +64,31 @@ test("GET /api/races/[slug] returns detail with tiers; unknown → 404", async (
   expect(missing.status()).toBe(404);
   expect((await missing.json()).error).toMatchObject({ code: "not_found" });
 });
+
+test("same-date races have a deterministic, stable order", async ({ request }) => {
+  // Amsterdam and Cape Town are both 18 Oct — tiebreak by slug must be stable
+  // across calls (guards the non-deterministic-ordering bug).
+  const order = async () =>
+    ((await (await request.get("/api/races")).json()).races as { slug: string }[]).map((r) => r.slug);
+  const a = await order();
+  const b = await order();
+  expect(a).toEqual(b);
+  expect(a.indexOf("amsterdam-marathon")).toBeLessThan(a.indexOf("cape-town-marathon"));
+});
+
+test("auth guards: mutating/me endpoints return 401 with a typed envelope when signed out", async ({ request }) => {
+  const editionId = (await (await request.get("/api/races")).json()).races[0].editionId;
+  const cases = [
+    ["POST", `/api/editions/${editionId}/follow`],
+    ["DELETE", `/api/editions/${editionId}/follow`],
+    ["POST", `/api/editions/${editionId}/signals`],
+    ["GET", "/api/me/profile"],
+    ["GET", "/api/me/races"],
+    ["PATCH", "/api/me/docs/whatever"],
+  ] as const;
+  for (const [method, url] of cases) {
+    const res = await request.fetch(url, { method, data: method === "POST" || method === "PATCH" ? {} : undefined });
+    expect(res.status(), `${method} ${url}`).toBe(401);
+    expect((await res.json()).error).toMatchObject({ code: "unauthorized" });
+  }
+});

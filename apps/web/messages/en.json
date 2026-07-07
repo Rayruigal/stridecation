@@ -81,6 +81,7 @@
     "google": "Continue with Google",
     "emailPlaceholder": "you@example.com",
     "emailCta": "Email me a sign-in link",
+    "consent": "Email me price, capacity, and deadline alerts for races I follow (optional).",
     "testOnly": "Local test sign-in",
     "testCta": "Sign in",
     "noProviders": "No sign-in method is configured yet.",

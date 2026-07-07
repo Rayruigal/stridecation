@@ -82,6 +82,48 @@ test("'I registered' chip: tap records, idempotent, shows social proof", async (
   await expect(page.getByText(/registered this week/)).toBeVisible();
 });
 
+test("GDPR: alert-email consent defaults off, opt-in at signup persists", async ({ page }) => {
+  // New user, consent unchecked → defaults false.
+  await signIn(page, email("consent-off"));
+  let res = await page.request.get("/api/me/profile");
+  expect((await res.json()).profile.consentEmailAlerts).toBe(false);
+
+  // New user, consent checked at signup → persists true.
+  await page.getByRole("button", { name: "Sign out" }).click();
+  // Wait for sign-out to fully land (else /signin sees the session and bounces).
+  await expect(page.getByRole("heading", { name: "Discover" })).toBeVisible();
+  await page.goto("/signin?callbackUrl=/my-races");
+  await page.getByLabel("Test email").fill(email("consent-on"));
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "My Races" })).toBeVisible();
+  res = await page.request.get("/api/me/profile");
+  expect((await res.json()).profile.consentEmailAlerts).toBe(true);
+});
+
+test("doc tracking requires following the race (API guard)", async ({ page }) => {
+  await signIn(page, email("nofollow"));
+  // Not following Valencia; find one of its requirement ids via detail API.
+  const detail = await (await page.request.get("/api/races/valencia-marathon")).json();
+  const reqId = detail.docRequirements[0].id;
+  const res = await page.request.patch(`/api/me/docs/${reqId}`, { data: { done: true } });
+  expect(res.status()).toBe(403);
+  expect((await res.json()).error).toMatchObject({ code: "not_following" });
+});
+
+test("signals are idempotent at the API (re-POST creates no second row)", async ({ page }) => {
+  await signIn(page, email("idem"));
+  const detail = await (await page.request.get("/api/races/queenstown-marathon")).json();
+  const ed = detail.editionId;
+  const first = await page.request.post(`/api/editions/${ed}/signals`, { data: { kind: "REGISTERED" } });
+  expect(first.status()).toBe(201);
+  const second = await page.request.post(`/api/editions/${ed}/signals`, { data: { kind: "REGISTERED" } });
+  expect(second.status()).toBe(200); // idempotent: existing row, not a new 201
+  const summary = await (await page.request.get(`/api/editions/${ed}/signals/summary`)).json();
+  expect(summary.registeredThisWeek).toBeGreaterThanOrEqual(1);
+  expect(summary).toHaveProperty("medianPaidCents", null);
+});
+
 test("profile: save home airport + alert consent", async ({ page }) => {
   await signIn(page, email("profile"));
   await page.goto("/profile");

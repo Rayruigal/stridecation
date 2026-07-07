@@ -25,7 +25,7 @@ export default async function MyRacesPage() {
           <h1 className="font-serif text-[34px] font-semibold leading-none text-asphalt">{t("title")}</h1>
         </div>
         <div className="flex items-center gap-4">
-          <Link href="/profile" className="font-data min-h-9 text-xs font-bold uppercase tracking-wide text-pine">
+          <Link href="/profile" className="font-data flex min-h-11 items-center text-xs font-bold uppercase tracking-wide text-pine">
             {t("profileLink")}
           </Link>
           <form
@@ -34,7 +34,7 @@ export default async function MyRacesPage() {
               await signOut({ redirectTo: "/" });
             }}
           >
-            <button type="submit" className="font-data min-h-9 text-xs font-bold uppercase tracking-wide text-muted">
+            <button type="submit" className="font-data flex min-h-11 items-center text-xs font-bold uppercase tracking-wide text-muted">
               {t("signOut")}
             </button>
           </form>

@@ -58,6 +58,7 @@ export default async function SignInPage({
             aria-label={t("emailPlaceholder")}
             className="min-h-12 rounded-xl border border-line bg-paper px-3.5 text-sm outline-none focus:border-pine"
           />
+          <ConsentField label={t("consent")} />
           <button type="submit" className="font-data min-h-12 rounded-xl bg-pine text-sm font-extrabold uppercase tracking-wide text-white">
             {t("emailCta")}
           </button>
@@ -69,7 +70,11 @@ export default async function SignInPage({
           className="flex flex-col gap-2 rounded-xl border border-dashed border-line p-3"
           action={async (fd) => {
             "use server";
-            await signIn("test-login", { email: String(fd.get("email") ?? ""), redirectTo });
+            await signIn("test-login", {
+              email: String(fd.get("email") ?? ""),
+              consent: fd.get("consent") === "on" ? "true" : "false",
+              redirectTo,
+            });
           }}
         >
           <div className="font-data text-[10px] font-bold uppercase tracking-wide text-muted">{t("testOnly")}</div>
@@ -81,6 +86,7 @@ export default async function SignInPage({
             aria-label="Test email"
             className="min-h-11 rounded-lg border border-line bg-paper px-3 text-sm outline-none focus:border-pine"
           />
+          <ConsentField label={t("consent")} />
           <button type="submit" className="font-data min-h-11 rounded-lg bg-asphalt text-sm font-bold uppercase tracking-wide text-white">
             {t("testCta")}
           </button>
@@ -95,5 +101,16 @@ export default async function SignInPage({
         {t("back")}
       </Link>
     </div>
+  );
+}
+
+// GDPR alert-email consent, collected at signup (SECURITY.md). Defaults unchecked
+// — explicit opt-in; can be changed later in Profile.
+function ConsentField({ label }: { label: string }) {
+  return (
+    <label className="flex items-start gap-2 py-1 text-xs leading-relaxed text-muted">
+      <input type="checkbox" name="consent" className="mt-0.5 h-4 w-4 accent-[var(--color-pine)]" />
+      <span>{label}</span>
+    </label>
   );
 }

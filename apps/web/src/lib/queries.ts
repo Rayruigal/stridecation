@@ -131,21 +131,37 @@ export async function getMyRaces(userId: string): Promise<MyRaceCard[]> {
       docs,
     };
   });
-  return cards.sort((a, b) => a.date.localeCompare(b.date));
+  return cards.sort((a, b) => a.date.localeCompare(b.date) || a.slug.localeCompare(b.slug));
+}
+
+/** Toggle whether alerts are on for a followed edition. Returns false if not following. */
+export async function setAlerts(userId: string, editionId: string, alertsOn: boolean): Promise<boolean> {
+  const res = await prisma.follow.updateMany({ where: { userId, editionId }, data: { alertsOn } });
+  return res.count > 0;
 }
 
 // ---- documents, profile, signals (Phase 2) ----
 
-/** Toggle a document requirement's done state for the user. Requirement must exist. */
-export async function setDocStatus(userId: string, requirementId: string, done: boolean): Promise<boolean> {
-  const req = await prisma.documentRequirement.findUnique({ where: { id: requirementId }, select: { id: true } });
-  if (!req) return false;
+export type DocStatusResult = "ok" | "not_found" | "not_following";
+
+/** Toggle a document's done state — only for a race the user follows (the plan's
+ *  "following is required for doc tracking", enforced at the contract layer). */
+export async function setDocStatus(userId: string, requirementId: string, done: boolean): Promise<DocStatusResult> {
+  const req = await prisma.documentRequirement.findUnique({
+    where: { id: requirementId },
+    select: { editionId: true },
+  });
+  if (!req) return "not_found";
+  const following = await prisma.follow.findUnique({
+    where: { userId_editionId: { userId, editionId: req.editionId } },
+  });
+  if (!following) return "not_following";
   await prisma.userDocumentStatus.upsert({
     where: { userId_requirementId: { userId, requirementId } },
     create: { userId, requirementId, done, doneAt: done ? clock.now() : null },
     update: { done, doneAt: done ? clock.now() : null },
   });
-  return true;
+  return "ok";
 }
 
 export async function getProfile(userId: string) {
@@ -160,6 +176,12 @@ export async function updateProfile(
   data: { name?: string; homeAirport?: string; locale?: string; consentEmailAlerts?: boolean },
 ): Promise<void> {
   await prisma.user.update({ where: { id: userId }, data });
+}
+
+/** Set alert-email consent only when a user is first created (signup opt-in);
+ *  never overrides an existing user's choice. */
+export async function setSignupConsent(userId: string, consent: boolean): Promise<void> {
+  if (consent) await prisma.user.update({ where: { id: userId }, data: { consentEmailAlerts: true } });
 }
 
 /** Idempotent registration signal (Phase 2: REGISTERED only). Returns newly-created. */
@@ -184,13 +206,16 @@ export async function hasSignal(userId: string, editionId: string, kind: "REGIST
   return s !== null;
 }
 
-/** Social-proof summary for a race edition. */
-export async function getSignalSummary(editionId: string): Promise<{ registeredThisWeek: number }> {
+/** Social-proof summary for a race edition. `medianPaidCents` is null until
+ *  Phase 3.5 ships PRICE_PAID signals (API_SPEC shape). */
+export async function getSignalSummary(
+  editionId: string,
+): Promise<{ registeredThisWeek: number; medianPaidCents: number | null }> {
   const weekAgo = new Date(clock.now().getTime() - 7 * 86_400_000);
   const registeredThisWeek = await prisma.registrationSignal.count({
     where: { editionId, kind: "REGISTERED", createdAt: { gte: weekAgo } },
   });
-  return { registeredThisWeek };
+  return { registeredThisWeek, medianPaidCents: null };
 }
 
 /** Discovery list. Filters compose; sorted by edition date ascending. */
@@ -208,7 +233,11 @@ export async function getRaces(q: RacesQuery): Promise<GetRacesResult> {
     ];
   }
 
-  const series = await prisma.raceSeries.findMany({ where, include: seriesInclude });
+  const series = await prisma.raceSeries.findMany({
+    where,
+    include: seriesInclude,
+    orderBy: { slug: "asc" }, // stable base order (Postgres row order is otherwise arbitrary)
+  });
 
   let cards = series
     .map((s) => toCard(s, now))
@@ -223,7 +252,9 @@ export async function getRaces(q: RacesQuery): Promise<GetRacesResult> {
       }
       return true;
     })
-    .sort((a, b) => a.date.localeCompare(b.date));
+    // Deterministic order: by date, then slug as a tiebreak for same-date races
+    // (e.g. Amsterdam & Cape Town both 18 Oct) so results and screenshots are stable.
+    .sort((a, b) => a.date.localeCompare(b.date) || a.slug.localeCompare(b.slug));
 
   // Cursor pagination on the sorted list (cursor = editionId of the last item seen).
   if (q.cursor) {

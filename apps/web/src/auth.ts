@@ -28,13 +28,16 @@ if (process.env.E2E_TEST_LOGIN === "1") {
     Credentials({
       id: "test-login",
       name: "Test login",
-      credentials: { email: { label: "Email", type: "email" } },
+      credentials: { email: { label: "Email", type: "email" }, consent: {} },
       async authorize(creds) {
         const email = typeof creds?.email === "string" ? creds.email.toLowerCase().trim() : "";
         if (!email) return null;
+        const consent = creds?.consent === "true";
+        // Consent is captured at signup (user create) and never overrides an
+        // existing user's choice (SECURITY.md: explicit opt-in, defaults false).
         const user = await prisma.user.upsert({
           where: { email },
-          create: { email, name: email.split("@")[0] },
+          create: { email, name: email.split("@")[0], consentEmailAlerts: consent },
           update: {},
         });
         return { id: user.id, email: user.email, name: user.name };

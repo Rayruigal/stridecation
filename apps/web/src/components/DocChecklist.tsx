@@ -43,7 +43,7 @@ export function DocChecklist({ docs, timezone }: { docs: MyRaceDoc[]; timezone: 
           type="button"
           onClick={() => toggle(d.id)}
           aria-pressed={done[d.id]}
-          className="flex min-h-9 w-full items-center gap-2.5 py-1.5 text-left text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine"
+          className="flex min-h-11 w-full items-center gap-2.5 py-1.5 text-left text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine"
         >
           <span className="text-[17px]" style={{ color: done[d.id] ? "var(--color-green)" : "var(--color-muted)" }}>
             {done[d.id] ? "☑" : "☐"}
